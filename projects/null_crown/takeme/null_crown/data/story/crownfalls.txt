@@ -1,0 +1,21 @@
+music: story
+image: story_crownfalls
+page
+The last conduit turned and locked. Light from the three Crown keys ran through the lattice
+and met in its heart.
+page
+Behind her the Headsman's head, still lying where it had rolled, muttered one last word of
+static and was quiet.
+page
+The Null Crown went dark.
+page
+For one moment the Bastion was silent. Then every engine and every gun in the fortress came
+back to life at once, the Kestrel's among them.
+page
+portrait: ash
+speaker: ASH VEY
+That's... most of what I wanted. Time to leave.
+page
+portrait: warden
+speaker: THE WARDEN
+LITTLE COURIER. YOU HAVE WOKEN ALL OF ME.

@@ -1,0 +1,17 @@
+music: ending
+image: story_epilogue
+page
+The Warden fell into its own core, and the Bastion fell apart around it, piece by piece,
+like a dream remembered in the morning.
+page
+Over the next weeks the grey went out of the jungle, starting at the equator.
+page
+portrait: thorn
+speaker: THORN
+The songs will need a new verse. I'll leave out the part where you fell out of the sky.
+page
+portrait: ash
+speaker: ASH VEY
+Keep that bit in. It was the best landing I ever made.
+page
+THE END. Thank you for playing Iso Blaster: The Null Crown.

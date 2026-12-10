@@ -1,0 +1,23 @@
+music: story
+image: story_prologue
+page
+Verdance was the greenest world on the trade lanes. Three months ago its moon woke up.
+page
+Something old had been sleeping under the moon's dust: a fortress of rusted metal that the
+pilots now call the Bastion. It has spread across the moon like a mould, and every night
+it pulls a little more of the life out of the planet below.
+page
+The jungle is turning grey, starting at the poles.
+page
+At the Bastion's heart is the Null Crown. Inside its field no gun fires and no engine runs.
+The fleets that went in never came out.
+page
+portrait: ash
+speaker: ASH VEY
+I'm not a soldier. I fly parcels. But the Kestrel is small and fast, and the Bastion doesn't
+bother with small things.
+page
+portrait: ash
+speaker: ASH VEY
+So here's the plan. I hit the outer walls, slip inside, and switch the Crown off by hand.
+How hard can it be?

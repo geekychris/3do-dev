@@ -1,0 +1,19 @@
+music: story
+image: story_fallen
+page
+At the temple steps the Verdant were waiting. They had already dragged the Kestrel's wreck out
+of the jungle on rollers of cut trunks, and they were not pleased to see its pilot.
+page
+portrait: thorn
+speaker: THORN
+Sky-thing. You fell on our forest and the moon-machines followed you down. Listen.
+page
+Over the canopy came the thin whine of drones, a great many drones.
+page
+portrait: ash
+speaker: ASH VEY
+The ship's gun turret still works. Get your people inside. I'll keep them off your temple.
+page
+portrait: thorn
+speaker: THORN
+Then do it. And if you live, we will talk about the rest.

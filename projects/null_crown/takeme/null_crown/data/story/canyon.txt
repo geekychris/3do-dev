@@ -1,0 +1,26 @@
+music: story
+image: story_fallen
+page
+portrait: thorn
+speaker: THORN
+You fight like someone who learned it this morning. But you didn't run.
+page
+portrait: thorn
+speaker: THORN
+Sky-people have come before to fight the moon-thing. They came with fleets. You came alone,
+with one small ship and no sense.
+page
+portrait: thorn
+speaker: THORN
+Our songs say there is a canyon on the moon, a scar older than the Bastion. It runs right
+under the fortress to the dock it grew from. The Crown's field is weakest there.
+page
+portrait: ash
+speaker: ASH VEY
+A back door. Thorn, I could kiss you.
+page
+portrait: thorn
+speaker: THORN
+Don't. Your ship needs mending, and the only one who can mend it is my aunt Sorrel, who keeps
+the moon-machines' scrap where the river meets the gorge. The river is fast. The drones will
+follow. Get in the skiff.

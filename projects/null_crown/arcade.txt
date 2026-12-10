@@ -1,0 +1,5 @@
+title=Iso Blaster: The Null Crown
+origin=Iso Blaster
+genre=Iso shooter
+order=440
+desc=Ash Vey flies the Kestrel against the Bastion, the machine fortress on Verdance's moon: an isometric scrolling shooter that turns top-down and first person, with painted story cards. A fires, B bombs (top-down) or fires lock-on missiles (first person), P turns story pages, C skips them. On the title, L+R switches the autopilot on. Chapters of other game types aren't on the 3DO yet.

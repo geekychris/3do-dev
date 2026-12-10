@@ -1,0 +1,42 @@
+# Chapter 5 - Thorn. A bare-handed duel on the temple steps. Format: docs/MODE_FIGHT.md.
+title THORN
+style unarmed
+music duel
+flag thorn_ally
+rounds 2
+time 60
+chip 0
+arena 720 34
+layer art/fight/arena_temple_far.png 0.5 0
+layer art/fight/arena_temple_near.png 1 0
+
+fighter player
+  name ASH VEY
+  rig art/fight/ash.rig
+  moves fights/moves_unarmed.txt
+  portrait art/fight/portrait_ash.png
+  hp 100
+  walk 95
+  jump 340
+  power 1
+  speed 1
+end
+
+fighter enemy
+  name THORN
+  rig art/fight/thorn.rig
+  moves fights/moves_unarmed.txt
+  portrait art/fight/portrait_thorn.png
+  hp 100
+  walk 100
+  jump 350
+  power 1
+  speed 1.05
+  aggression 0.6
+  block 0.45
+  parry 0.12
+  reaction 0.28
+  jumpiness 0.2
+  range 1
+  prefer fire 3 fire_down 2 fire_fwd 3 fire_back 1 fire_up 1.5 bomb 0.8 air_fire 1
+end

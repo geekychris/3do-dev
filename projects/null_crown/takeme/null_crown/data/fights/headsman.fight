@@ -1,0 +1,42 @@
+# Chapter 8 - The Headsman. A sword duel before the Null Crown. Format: docs/MODE_FIGHT.md.
+title THE HEADSMAN
+style sword
+music headsman
+rounds 2
+time 75
+chip 0.15
+arena 720 34
+layer art/fight/arena_crown_far.png 0.5 0
+layer art/fight/arena_crown_near.png 1 0
+
+fighter player
+  name ASH VEY
+  rig art/fight/ash.rig
+  moves fights/moves_sword.txt
+  portrait art/fight/portrait_ash.png
+  hp 100
+  walk 95
+  jump 340
+  power 1
+  speed 1
+end
+
+fighter enemy
+  name THE HEADSMAN
+  rig art/fight/headsman.rig
+  moves fights/moves_sword.txt
+  portrait art/fight/portrait_headsman.png
+  hp 115
+  walk 80
+  jump 300
+  power 1.1
+  speed 0.88
+  aggression 0.65
+  block 0.4
+  parry 0.12
+  reaction 0.36
+  jumpiness 0.06
+  range 1
+  prefer fire 3 fire_down 1.5 fire_fwd 2 fire_back 1 fire_up 2.5 bomb 1 air_fire 0.5
+  behead 1
+end

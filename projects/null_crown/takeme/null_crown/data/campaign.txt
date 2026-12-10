@@ -1,0 +1,23 @@
+# Iso Blaster: The Null Crown - the campaign, one chapter per line (docs/STORY.md).
+# <mode> <content under data/> <title shown in chapter select>
+story   story/prologue.txt        Prologue
+flight  levels/stage1.lvl         Outer Rampart
+flight  levels/stage2.lvl         The Drift
+story   story/fallen.txt          Fallen
+lander  lander/crash.lnd          The Long Fall
+story   story/down.txt            Down
+jungle  jungle/green_mile.jng     The Green Mile
+story   story/temple.txt          The Temple
+defence defence/temple.dfn        Temple Under Fire
+fight   fights/thorn.fight        Thorn
+story   story/canyon.txt          The Way In
+skiff   skiff/river.skf           Blackwater Run
+hangar  hangar/kestrel.hgr        Repairs
+flight  levels/stage3.lvl         Scar Canyon
+explore rooms/hollow_halls.rooms  The Hollow Halls
+fight   fights/headsman.fight     The Headsman
+puzzle  puzzle/crown.pzl          The Crown Lattice
+story   story/crownfalls.txt      The Crown Falls
+flight  levels/stage4.lvl         Inner Citadel
+flight  levels/stage5.lvl         Core Dive
+story   story/epilogue.txt        Epilogue
