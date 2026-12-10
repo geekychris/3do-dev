@@ -123,21 +123,6 @@ static int level_view_at(int row)
     return v;
 }
 
-static fix parse_fix(const char *s)
-{
-    long ip = 0, fp = 0, div = 1;
-    int neg = 0;
-    while (*s == ' ') s++;
-    if (*s == '-') { neg = 1; s++; }
-    while (*s >= '0' && *s <= '9') ip = ip * 10 + (*s++ - '0');
-    if (*s == '.') {
-        s++;
-        while (*s >= '0' && *s <= '9' && div < 100000) { fp = fp * 10 + (*s++ - '0'); div *= 10; }
-    }
-    ip = (ip << 16) + fp * 65536 / div;
-    return neg ? -ip : ip;
-}
-
 static char *trim(char *s)
 {
     char *e;

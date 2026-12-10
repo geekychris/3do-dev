@@ -10,10 +10,13 @@ engine textures at run time is drawn here once, at the 3DO's scale (two thirds):
   flight/spr.pak    the flight sprites, sized for each view (iso, plan, first person)
   flight/stageN.pak the stage's terrain: every tile and height it uses as one pre-drawn block per
                     view and shadow level, lava in 4 frames, the barrier curtains in 4 frames
+  fight/<rig>.pak   a duellist's body parts (pivot = anchor), at 240/270 of the engine's size
+  fight/*.img       the arenas' layers and the duellists' portraits at the same scale
   font.bin          the engine's 8x8 font (src/third_party/font8x8_basic.h, public domain)
   sfx/NN.raw        the engine's effects (src/sfx_synth.c via tools/sfxdump.c), 8-bit 11025 Hz
   music/*.mod       the pack's ProTracker modules, unchanged
-  data/...          campaign, story and level text files, unchanged; strings.txt
+  data/...          campaign, story, level and fight text files (with the rigs), unchanged;
+                    strings.txt
 
 Image files (.img, and every entry of a .pak) are a 16-byte header then big-endian 16-bit
 pixels (0RRRRRGGGGGBBBBB, 0 = transparent, black stored as 0x0001):
@@ -335,6 +338,224 @@ def stage_paks(pack):
 
 # ---- everything else ---------------------------------------------------------------------------
 
+# ---- the duels (fight mode) -----------------------------------------------------------------------
+
+FIGHT_ZOOM = 240 / 270              # src/fight.c ZOOM: the engine's 270 lines fill the 3DO's 240
+FP_NAMES = ["pelvis", "torso", "head", "arm_b", "fore_b", "thigh_b", "shin_b",
+            "arm_f", "fore_f", "thigh_f", "shin_f", "weapon", "shield", "offhand", "tail"]
+LIMBS = ["arm_b", "fore_b", "thigh_b", "shin_b", "arm_f", "fore_f", "thigh_f", "shin_f"]
+
+
+def read_rig(path):
+    rig = {"scale": 1.0, "joints": 1.0, "parts": {}, "sheet_w": 0, "sheet_h": 0}
+    cw = ch = 64
+    for line in path.read_text().splitlines():
+        t = line.split("#")[0].split()
+        if not t:
+            continue
+        if t[0] == "sheet" and len(t) >= 4:
+            rig["sheet"], rig["sheet_w"], rig["sheet_h"] = t[1], int(t[2]), int(t[3])
+        elif t[0] == "cell" and len(t) >= 3:
+            cw, ch = int(t[1]), int(t[2])
+        elif t[0] == "scale":
+            rig["scale"] = float(t[1])
+        elif t[0] == "joints" and len(t) >= 2:
+            rig["joints"] = 0.0 if t[1] == "sharp" else (float(t[2]) if len(t) >= 3 else 1.0)
+        elif t[0] == "part" and len(t) >= 8 and t[1] in FP_NAMES:
+            q = {"col": int(t[2]), "row": int(t[3]), "px": float(t[4]), "py": float(t[5]),
+                 "tx": float(t[6]), "ty": float(t[7]), "sc": 1, "sr": 1, "shade": 1.0, "hidden": False}
+            k = 8
+            while k < len(t):
+                if t[k] == "span":
+                    q["sc"], q["sr"] = int(t[k + 1]), int(t[k + 2]); k += 2
+                elif t[k] == "aux":
+                    k += 2
+                elif t[k] in ("hurt", "shade"):
+                    if t[k] == "shade":
+                        q["shade"] = float(t[k + 1])
+                    k += 1
+                elif t[k] == "hidden":
+                    q["hidden"] = True
+                k += 1
+            q["cx"], q["cy"], q["cw"], q["ch"] = q["col"] * cw, q["row"] * ch, q["sc"] * cw, q["sr"] * ch
+            rig["parts"][t[1]] = q
+    if not rig["sheet_w"]:
+        rig["sheet_w"], rig["sheet_h"] = 4 * cw, 3 * ch
+    return rig
+
+
+def key_magenta(im):
+    """doll.c fimg_key_magenta: magenta becomes transparent, its fringe pulled towards neutral."""
+    px = im.load()
+    for y in range(im.height):
+        for x in range(im.width):
+            r, g, b, a = px[x, y]
+            if r > 190 and b > 190 and g < 110:
+                px[x, y] = (0, 0, 0, 0)
+            elif r > 150 and b > 150 and g < 80 and a:
+                m = (r + b) // 2 - g
+                px[x, y] = (max(0, min(255, r - m // 2)), g, max(0, min(255, b - m // 2)), a)
+
+
+def round_joints(im, rig):
+    """doll.c rig_round_joints: each limb's cut ends are rounded into a disc the width of the limb,
+    so two parts meeting at an elbow or a knee read as one joint at any angle."""
+    if rig["joints"] <= 0:
+        return
+    px = im.load()
+    W, H = im.size
+    k = W / rig["sheet_w"]
+
+    def at(x, y):
+        return px[x, y] if 0 <= x < W and 0 <= y < H else (0, 0, 0, 0)
+
+    def opaque(c):
+        return c[3] >= 128
+
+    def limb_width(cx, cy, nx, ny, x0, y0, x1, y1):
+        w = 0
+        for side in (-1, 1):
+            t = 0
+            while t < 64:
+                x, y = math.floor(cx + side * nx * (t + 1)), math.floor(cy + side * ny * (t + 1))
+                if x < x0 or y < y0 or x >= x1 or y >= y1 or not opaque(at(x, y)):
+                    break
+                t += 1
+            w += t
+        return w + 1
+
+    def round_end(p, ex, ey, dx, dy, amount):
+        x0, y0 = int(p["cx"] * k), int(p["cy"] * k)
+        x1, y1 = int((p["cx"] + p["cw"]) * k), int((p["cy"] + p["ch"]) * k)
+        cx, cy, nx, ny = ex * k + x0, ey * k + y0, -dy, dx
+        ln = math.hypot(p["tx"] - p["px"], p["ty"] - p["py"]) * k
+        if ln < 4:
+            return
+        inn = min(ln * 0.25, 8 * k)
+        w = limb_width(cx + dx * inn, cy + dy * inn, nx, ny, x0, y0, x1, y1)
+        r = 0.5 * w * amount
+        if r < 1.5:
+            return
+        o = -(0.5 * w - 2)
+        while o <= 0.5 * w - 2:
+            sx, sy = cx + nx * o - dx * (r + 2), cy + ny * o - dy * (r + 2)
+            t0 = -1
+            for t in range(int(2 * r) + 6):
+                x, y = math.floor(sx + dx * t), math.floor(sy + dy * t)
+                if x < x0 or y < y0 or x >= x1 or y >= y1:
+                    continue
+                if opaque(px[x, y]):
+                    t0 = t
+                    break
+            if t0 >= 0:
+                ic = at(math.floor(sx + dx * (t0 + 3)), math.floor(sy + dy * (t0 + 3)))
+                if opaque(ic):
+                    lin = ic[0] * 3 + ic[1] * 6 + ic[2]
+                    for t in range(t0, t0 + 2):
+                        x, y = math.floor(sx + dx * t), math.floor(sy + dy * t)
+                        if x < x0 or y < y0 or x >= x1 or y >= y1:
+                            continue
+                        c = px[x, y]
+                        l = c[0] * 3 + c[1] * 6 + c[2]
+                        if opaque(c) and l * 10 < lin * 6:
+                            px[x, y] = (ic[0], ic[1], ic[2], 255)
+            o += 0.5
+        for y in range(math.floor(cy - r - 1), math.ceil(cy + r + 1) + 1):
+            for x in range(math.floor(cx - r - 1), math.ceil(cx + r + 1) + 1):
+                if x < x0 or y < y0 or x >= x1 or y >= y1:
+                    continue
+                d = math.hypot(x + 0.5 - cx, y + 0.5 - cy)
+                if d > r or opaque(px[x, y]):
+                    continue
+                c, found = None, -1
+                for t in range(1, int(3 * r) + 4):
+                    q = at(math.floor(x + 0.5 + dx * t), math.floor(y + 0.5 + dy * t))
+                    if not opaque(q):
+                        continue
+                    if found < 0:
+                        found = t
+                    c = q
+                    if t - found >= 2:
+                        break
+                if found < 0:
+                    continue
+                if d > r - 1.2:
+                    c = (c[0] * 45 // 100, c[1] * 45 // 100, c[2] * 45 // 100, 255)
+                px[x, y] = (c[0], c[1], c[2], 255)
+
+    done = []
+    for name in LIMBS:
+        p = rig["parts"].get(name)
+        if not p or p["hidden"]:
+            continue
+        dup = any(q["cx"] == p["cx"] and q["cy"] == p["cy"] and q["px"] == p["px"] and q["py"] == p["py"] for q in done)
+        done.append(p)
+        if dup:
+            continue
+        dx, dy = p["tx"] - p["px"], p["ty"] - p["py"]
+        L = math.hypot(dx, dy)
+        if L < 1:
+            continue
+        dx, dy = dx / L, dy / L
+        round_end(p, p["px"], p["py"], dx, dy, rig["joints"])
+        if name in ("arm_b", "arm_f", "thigh_b", "thigh_f"):
+            round_end(p, p["tx"], p["ty"], -dx, -dy, rig["joints"])
+
+
+def fighter_pak(pack, rig_rel):
+    """fight/<rig>.pak: every visible part, cut from the sheet, at the 3DO's scale, with the
+    rig's shade baked in; the anchor is the part's pivot (the joint it turns round)."""
+    rig = read_rig(pack / "data" / rig_rel)
+    sheet = Image.open(pack / "data" / rig["sheet"]).convert("RGBA")
+    key_magenta(sheet)
+    round_joints(sheet, rig)
+    k = sheet.width / rig["sheet_w"]
+    z = rig["scale"] * FIGHT_ZOOM
+    entries = []
+    for name in FP_NAMES:
+        p = rig["parts"].get(name)
+        if not p or p["hidden"]:
+            continue
+        cell = sheet.crop((round(p["cx"] * k), round(p["cy"] * k),
+                           round((p["cx"] + p["cw"]) * k), round((p["cy"] + p["ch"]) * k)))
+        w, h = max(1, round(p["cw"] * z)), max(1, round(p["ch"] * z))
+        im = cell.resize((w, h), Image.LANCZOS)
+        if p["shade"] != 1.0:
+            px = im.load()
+            for y in range(h):
+                for x in range(w):
+                    c = px[x, y]
+                    px[x, y] = shade_rgb(c, p["shade"]) + (c[3],)
+        entries.append((name, img_bytes(im, round(p["px"] * z), round(p["py"] * z))))
+    write_pak(OUT / "fight" / (Path(rig_rel).stem + ".pak"), entries)
+    return len(entries)
+
+
+def fights(pack):
+    """The duels: each fighter's parts, the arenas' layers and the portraits at the 3DO's scale."""
+    n = 0
+    rigs, layers, portraits = set(), set(), set()
+    for f in sorted((pack / "data" / "fights").glob("*.fight")):
+        for line in f.read_text().splitlines():
+            t = line.split("#")[0].split()
+            if len(t) >= 2 and t[0] == "rig":
+                rigs.add(t[1])
+            elif len(t) >= 2 and t[0] == "layer":
+                layers.add(t[1])
+            elif len(t) >= 2 and t[0] == "portrait":
+                portraits.add(t[1])
+    for r in sorted(rigs):
+        n += fighter_pak(pack, r)
+    (OUT / "fight").mkdir(parents=True, exist_ok=True)
+    for rel in sorted(layers | portraits):
+        im = Image.open(pack / "data" / rel).convert("RGBA")
+        im = im.resize((round(im.width * FIGHT_ZOOM), round(im.height * FIGHT_ZOOM)), Image.LANCZOS)
+        solid = im.getchannel("A").getextrema()[0] == 255
+        (OUT / "fight" / (Path(rel).stem + ".img")).write_bytes(img_bytes(im, opaque=solid))
+        n += 1
+    return n
+
+
 def font(iso):
     src = (iso / "src" / "third_party" / "font8x8_basic.h").read_text()
     rows = re.findall(r"\{\s*((?:0x[0-9A-Fa-f]{2}\s*,\s*){7}0x[0-9A-Fa-f]{2})\s*\}", src)
@@ -363,11 +584,14 @@ def copy_text(pack):
     dst = OUT / "data"
     if dst.exists():
         shutil.rmtree(dst)
-    for sub in ("story", "levels"):
+    for sub in ("story", "levels", "fights"):
         (dst / sub).mkdir(parents=True)
         for f in sorted((data / sub).glob("*")):
             if f.is_file():
                 shutil.copy(f, dst / sub / f.name)
+    (dst / "art" / "fight").mkdir(parents=True)
+    for f in sorted((data / "art" / "fight").glob("*.rig")):
+        shutil.copy(f, dst / "art" / "fight" / f.name)
     shutil.copy(data / "campaign.txt", dst / "campaign.txt")
     shutil.copy(pack / "strings.txt", dst / "strings.txt")
     m = OUT / "music"
@@ -393,6 +617,7 @@ def main():
     print("flight sprites", flight_sprites(pack))
     for stem, n in stage_paks(pack):
         print(stem, n, "blocks")
+    print("fight images", fights(pack))
     font(iso)
     print("effects", sfx(iso))
     copy_text(pack)

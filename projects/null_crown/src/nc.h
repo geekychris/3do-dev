@@ -20,6 +20,10 @@ fix  fmul(fix a, fix b);
 fix  fdiv(fix a, fix b);
 fix  fsin(fix rad);
 fix  fcos(fix rad);
+fix  fsin_fine(fix rad);                           /* interpolated */
+fix  fcos_fine(fix rad);
+fix  fatan2(fix y, fix x);
+fix  parse_fix(const char *s);                     /* "-0.35" */
 fix  fabsx(fix a);
 fix  fclamp(fix v, fix lo, fix hi);
 fix  fapproach(fix v, fix target, fix step);
@@ -73,6 +77,9 @@ void  cel_spr_xform(Spr *s, fix cx, fix cy, fix rad, fix kx, fix ky, unsigned lo
 /* mapped onto a quadrilateral: xy = 4 corners (x, y) for the image's top-left, top-right,
  * bottom-right and bottom-left, in whole pixels */
 void  cel_spr_quad(Spr *s, const long *xy, unsigned long pixc);
+/* anchor at (x, y) in 16.16 pixels; the image's x axis runs along (hdx, hdy) and its y axis
+ * along (vdx, vdy), per image pixel, in 16.16 */
+void  cel_spr_axes(Spr *s, fix x, fix y, fix hdx, fix hdy, fix vdx, fix vdy, unsigned long pixc);
 void  cel_rect(long x, long y, long w, long h, NCPix rgb15, unsigned long pixc);
 NCPix rgb15(int r, int g, int b);
 
@@ -138,7 +145,7 @@ typedef struct {
     void (*draw)(void);                             /* cels_begin/end and hud_* are around it */
     void (*leave)(void);
 } Mode;
-extern const Mode MODE_STORY, MODE_FLIGHT, MODE_SOON;
+extern const Mode MODE_STORY, MODE_FLIGHT, MODE_FIGHT, MODE_SOON;
 #define DT FIX(0.02)                                /* one step */
 
 /* the text toast every mode shows at the bottom (game.c hud_toast) */

@@ -182,6 +182,21 @@ void cel_spr_xform(Spr *s, fix cx, fix cy, fix rad, fix kx, fix ky, unsigned lon
     c->ccb_PIXC = pixc;
 }
 
+void cel_spr_axes(Spr *s, fix x, fix y, fix hdx, fix hdy, fix vdx, fix vdy, unsigned long pixc)
+{
+    CCB *c;
+    if (!s) return;
+    c = next_cel(tpl(s));
+    if (!c) return;
+    c->ccb_HDX = hdx << 4;          /* 12.20 */
+    c->ccb_HDY = hdy << 4;
+    c->ccb_VDX = vdx;               /* 16.16 */
+    c->ccb_VDY = vdy;
+    c->ccb_XPos = x - s->ax * hdx - s->ay * vdx;
+    c->ccb_YPos = y - s->ax * hdy - s->ay * vdy;
+    c->ccb_PIXC = pixc;
+}
+
 void cel_spr_quad(Spr *s, const long *xy, unsigned long pixc)
 {
     CCB *c;

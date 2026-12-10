@@ -3,7 +3,8 @@
 Played in the emulator with the pad and the game's autopilot (L+R on the title: the engine's
 --autoplay): the title, the prologue's story card, the whole of the first stage (isometric) to
 STAGE CLEAR, the second (first person), then after a restart the third (top-down) from chapter
-select until a bomb hits a ground target.
+select until a bomb hits a ground target, then after another restart the duel with Thorn
+(chapter 10), the AI fighting for Ash too, until the match is decided and the campaign goes on.
 """
 import sys
 from pathlib import Path
@@ -50,4 +51,23 @@ for _ in range(13):
 t.start(["A"], expect="NC: flight Scar Canyon rows=280 view=1")   # chapter 14, top-down
 expect(t, "NC: flight bomb hit", 3000, "a bomb hits a ground target")
 t.shot("plan", min_colours=20)
+t.quit()
+
+# the duel: chapter select -> Thorn (chapter 10)
+t.wait_log("NC: ready chapters=21", 1500, "restarts")
+t.play(frames=30)
+t.start(["L", "R"], expect="NC: autoplay=1")
+t.play(frames=10)
+t.press(["DOWN"])
+t.press(["A"])
+for _ in range(9):
+    t.press(["DOWN"])
+t.start(["A"], expect="NC: fight THORN ASH VEY vs THORN")
+t.play(frames=420)
+t.shot("fight", min_colours=60)
+t.check_game_speed(min_steps=45)
+t.report_fps()
+expect(t, "NC: fight round 1 ->", 6000, "a round of the duel is won")
+expect(t, "NC: fight match won by", 30000, "the duel is decided")
+expect(t, "NC: story story/canyon.txt", 40000, "Ash wins it and the campaign goes on")
 t.finish()

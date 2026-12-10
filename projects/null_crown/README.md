@@ -16,10 +16,12 @@ come from the Iso Blaster pack through `tools/convert.py`.
 ![isometric](../../docs/images/games/null_crown-play.png)
 ![first person](../../docs/images/games/null_crown-fpv.png)
 ![top-down](../../docs/images/games/null_crown-plan.png)
+![Thorn](../../docs/images/games/null_crown-thorn.png)
+![The Headsman](../../docs/images/games/null_crown-headsman.png)
 
 ## What's on the disc so far
 
-The campaign's 21 chapters run in order, as in the engine. Two of its game types are on the 3DO:
+The campaign's 21 chapters run in order, as in the engine. Three of its game types are on the 3DO:
 
 | Chapters | Type | On the 3DO |
 |---|---|---|
@@ -28,7 +30,7 @@ The campaign's 21 chapters run in order, as in the engine. Two of its game types
 | The Long Fall | lander | not yet |
 | The Green Mile | jungle | not yet |
 | Temple Under Fire | defence | not yet |
-| Thorn, The Headsman | fight | not yet |
+| Thorn, The Headsman | fight (side-view duels: bare-handed, then swords) | yes |
 | Blackwater Run | skiff | not yet |
 | Repairs | hangar | not yet |
 | The Hollow Halls | explore | not yet |
@@ -45,9 +47,9 @@ designers (they need a keyboard and mouse).
 
 | Pad | |
 |---|---|
-| D-pad | steer and climb/dive (isometric, first person); across the lanes and back/forward (top-down) |
-| A | guns; on menus, choose |
-| B | bombs (top-down) or lock-on missiles (first person) |
+| D-pad | steer and climb/dive (isometric, first person); across the lanes and back/forward (top-down); in a duel walk, up jumps, down crouches, holding away from the opponent blocks (with down: a low block) |
+| A | guns; on menus, choose; in a duel a high attack, with down low, with towards a thrust or kick, with away a parry, with up an overhead, in the air a jump attack |
+| B | bombs (top-down) or lock-on missiles (first person); in a duel the special move |
 | P | turns a story page; starts |
 | C | skips the rest of a story |
 | X | back to the arcade menu |
@@ -58,6 +60,8 @@ designers (they need a keyboard and mouse).
 | File | |
 |---|---|
 | `src/flight.c` | `mode_flight.c`, `level.c` and `flight_render.c`: the level file, the entities (turrets, fuel, radar, silos and missiles, parked and flying fighters, asteroids, shield pods, the guardian), shots, bombs, lock-on missiles, fuel, checkpoints, view changes, the autopilot, and the three views |
+| `src/fight.c` | `mode_fight.c`: the duels; the rules, the AI, hits, blocks, parries, sword clashes, rounds, the Headsman's head; the arena's layers, the fighters part by part, sparks and the HUD |
+| `src/doll.c` | `doll.c`: rigs, moves (Catmull-Rom keyframes), the skeleton, the kinetics over it (springs per joint), `.fight` files |
 | `src/story.c` | `mode_story.c`: paintings, portraits and typewriter text, page by page |
 | `src/main_3do.c` | `main.c`'s application: the title, chapter select, the campaign, game over and victory, toasts |
 | `src/cel.c` | images and `.pak` bundles as cels; each frame is one CCB list (the Amiga layer's underlay) |
@@ -65,6 +69,7 @@ designers (they need a keyboard and mouse).
 | `src/snd.c` | the pack's ProTracker modules through ptplayer, and the engine's effects on channels 2 and 3 (as the classic Amiga build does) |
 | `src/data.c` | files, `strings.txt`, fixed-point maths, the random numbers |
 | `tools/convert.py` | the pack -> `takeme/null_crown/` (see its docstring for the formats) |
+| `tools/fightcheck.c` | the duels' rules on the host, AI against AI over many seeds, to hold the port against the engine (below) |
 | `tools/sfxdump.c` | the engine's `sfx_synth.c` -> 8-bit samples, compiled on the host by `convert.py` |
 
 **The views.** The engine renders each view as textured 3D quads with a z-buffer. The isometric
@@ -78,9 +83,32 @@ flies, each item moved forward past any lower cells in front of it so that it is
 them. The first-person view maps the deck cells onto quads with `MapCel`, fogs far rows with the
 pixel processor, and scales sprites by distance.
 
+**The duels.** Each fighter is a paper doll: `convert.py` cuts every body part from its sheet,
+rounds the limbs' joint ends as the engine does, bakes in the back limbs' shade and scales it
+to 240/270 of the engine's size (the arena's 270 lines fill the 3DO's 240). Each part is then one
+cel per frame, turned round its pivot (`cel_spr_axes`: the CCB's axes are the part's rotation,
+mirrored when the fighter faces left). A hit flashes the fighter with the pixel processor.
+The rules run in the engine's 1/60 s steps (six for every five 3DO frames), with the step
+rounded up so that a move's clock lands on its keyframe times as the engine's float clock does;
+at 1/50 s, or with the step rounded down, the bouts come out differently. The screen shows
+360 of the arena's pixels across, so the fighters may stand at most 290 apart (the engine: 410);
+they never get that far apart in practice. Not in: the engine's move list (F1), and what The
+Null Crown's duels don't use (shields, nets and lassos, armour, kits, beasts).
+
+`tools/fightcheck.c` plays each duel AI against AI with the 3DO's code on the host, as the
+engine's `FIGHT_AUTOTEST` does (the player AI at skill 0.6). Over 8000 bouts each, Ash wins
+60.2% against Thorn (the engine: 61.7%) and 59.2% against the Headsman (the engine: 56.1%), and
+the hits, blocks, sword clashes and moves of each kind are within a few per cent of the
+engine's:
+
+```sh
+cc -O1 -w -Itools/host -Isrc -o build/fightcheck tools/fightcheck.c
+build/fightcheck takeme/null_crown 2000
+```
+
 **Speed.** Logic runs at 50 steps a second (`gfx_steps()` catches up when a frame takes longer).
 The isometric stages draw about 17 frames a second in the emulator with the autopilot on
-(`./3do test null_crown` reports it), with 450 to 520 cels a frame.
+(`./3do test null_crown` reports it), with 450 to 520 cels a frame. The duels draw all 50.
 
 ## Updating the data
 

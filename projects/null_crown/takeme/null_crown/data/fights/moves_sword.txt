@@ -1,0 +1,206 @@
+# Sword moves (the Headsman duel). Format: docs/MODE_FIGHT.md and the header of moves_unarmed.txt.
+# weapon 0 = blade continuing the forearm line; positive turns the point upwards/forwards.
+
+move idle
+  loop 1
+  key 0    torso -6 head 6 arm_b 20 fore_b 60 thigh_b -22 shin_b -4 arm_f 40 fore_f 55 thigh_f 18 shin_f -14 weapon 75 pelvis 0
+  key 0.6  torso -9 head 8 arm_b 23 fore_b 63 thigh_b -24 shin_b 2 arm_f 43 fore_f 57 thigh_f 24 shin_f -24 weapon 72
+  key 1.2  torso -6 head 6 arm_b 20 fore_b 60 thigh_b -22 shin_b -4 arm_f 40 fore_f 55 thigh_f 18 shin_f -14 weapon 75
+end
+
+move walk
+  loop 1
+  key 0    torso -6 head 6 arm_b 20 fore_b 60 thigh_b -22 shin_b -4 arm_f 40 fore_f 55 thigh_f 18 shin_f -14 weapon 75
+  key 0.14 thigh_f 34 shin_f -40 thigh_b -16 shin_b -6 torso -10
+  key 0.28 thigh_f 22 shin_f -6 thigh_b -30 shin_b -8 torso -8
+  key 0.42 thigh_f 14 shin_f -10 thigh_b -6 shin_b -40 torso -10
+  key 0.56 torso -6 head 6 arm_b 20 fore_b 60 thigh_b -22 shin_b -4 arm_f 40 fore_f 55 thigh_f 18 shin_f -14 weapon 75
+end
+
+move crouch
+  key 0    torso -20 head 18 arm_b 40 fore_b 100 thigh_b 15 shin_b -100 arm_f 45 fore_f 50 weapon 70 thigh_f 85 shin_f -105
+  key 0.1  torso -22 head 20
+end
+
+move jump
+  key 0    torso -6 head 6 arm_b 50 fore_b 95 thigh_b 25 shin_b -95 arm_f 50 fore_f 50 weapon 80 thigh_f 75 shin_f -105
+  key 0.3  torso -10 thigh_b 35 shin_b -110 thigh_f 85 shin_f -120
+end
+
+move slash
+  input fire
+  height high
+  hit weapon 5
+  damage 8
+  push 80
+  stun 0.34
+  active 0.1 0.2
+  sfx swing clash
+  key 0    torso -6 head 6 arm_b 20 fore_b 60 thigh_b -22 shin_b -4 arm_f 40 fore_f 55 thigh_f 18 shin_f -14 weapon 75
+  key 0.08 torso 4 head -2 arm_f 150 fore_f 50 weapon 100
+  key 0.15 torso -18 head 18 arm_f 85 fore_f 5 weapon 10 thigh_f 28 shin_f -20 thigh_b -30 shin_b 0
+  key 0.24 torso -20 arm_f 70 fore_f 0 weapon 0
+  key 0.4  torso -6 head 6 arm_b 20 fore_b 60 thigh_b -22 shin_b -4 arm_f 40 fore_f 55 thigh_f 18 shin_f -14 weapon 75
+end
+
+move low_slash
+  input fire_down
+  height low
+  hit weapon 5
+  damage 7
+  push 60
+  stun 0.34
+  active 0.13 0.24
+  sfx swing clash
+  key 0    torso -20 head 18 arm_b 40 fore_b 100 thigh_b 15 shin_b -100 arm_f 45 fore_f 50 weapon 70 thigh_f 85 shin_f -105
+  key 0.09 torso -10 arm_f 100 fore_f 60 weapon 90
+  key 0.17 torso -30 head 26 arm_f 70 fore_f -5 weapon -20
+  key 0.26 arm_f 55 fore_f -5 weapon -30
+  key 0.44 torso -20 head 18 arm_f 45 fore_f 50 weapon 70
+end
+
+move thrust
+  input fire_fwd
+  height mid
+  hit weapon 5
+  damage 9
+  push 110
+  stun 0.4
+  active 0.14 0.24
+  impulse 0.08 130 0
+  sfx swing clash
+  key 0    torso -6 head 6 arm_b 20 fore_b 60 thigh_b -22 shin_b -4 arm_f 40 fore_f 55 thigh_f 18 shin_f -14 weapon 75
+  key 0.08 torso 2 arm_f 30 fore_f 70 weapon 0 thigh_f 10 shin_f -10
+  key 0.15 torso -16 head 16 arm_f 92 fore_f 0 weapon 0 thigh_f 45 shin_f -40 thigh_b -42 shin_b 0
+  key 0.26 torso -16 arm_f 90 fore_f 0 weapon 0
+  key 0.46 torso -6 head 6 arm_b 20 fore_b 60 thigh_b -22 shin_b -4 arm_f 40 fore_f 55 thigh_f 18 shin_f -14 weapon 75
+end
+
+move parry
+  input fire_back
+  height parry
+  active 0.03 0.3
+  sfx swing clash
+  key 0    torso -6 head 6 arm_b 20 fore_b 60 thigh_b -22 shin_b -4 arm_f 40 fore_f 55 thigh_f 18 shin_f -14 weapon 75
+  key 0.06 torso 2 head 2 arm_f 70 fore_f 40 weapon 115
+  key 0.3  torso 2 head 2 arm_f 68 fore_f 42 weapon 112
+  key 0.45 torso -6 head 6 arm_b 20 fore_b 60 thigh_b -22 shin_b -4 arm_f 40 fore_f 55 thigh_f 18 shin_f -14 weapon 75
+end
+
+move overhead
+  input fire_up
+  height overhead
+  hit weapon 6
+  damage 11
+  push 100
+  stun 0.5
+  active 0.24 0.34
+  sfx swing clash
+  key 0    torso -6 head 6 arm_b 20 fore_b 60 thigh_b -22 shin_b -4 arm_f 40 fore_f 55 thigh_f 18 shin_f -14 weapon 75
+  key 0.18 torso 12 head -6 arm_f 180 fore_f 20 weapon 40 arm_b 120 fore_b 40
+  key 0.28 torso -30 head 28 arm_f 85 fore_f 0 weapon 25 arm_b 40 fore_b 60 thigh_f 34 shin_f -30 thigh_b -30 shin_b 0
+  key 0.38 torso -32 arm_f 70 fore_f 0 weapon 15
+  key 0.6  torso -6 head 6 arm_b 20 fore_b 60 thigh_b -22 shin_b -4 arm_f 40 fore_f 55 thigh_f 18 shin_f -14 weapon 75
+end
+
+move spin
+  input bomb
+  height mid
+  hit weapon 6
+  damage 7
+  push 120
+  stun 0.4
+  active 0.12 0.3
+  active 0.38 0.56
+  impulse 0.06 150 0
+  sfx whoosh clash
+  key 0    torso -6 head 6 arm_b 20 fore_b 60 thigh_b -22 shin_b -4 arm_f 40 fore_f 55 thigh_f 18 shin_f -14 weapon 75
+  key 0.1  torso -10 arm_f 160 fore_f 0 weapon 10 arm_b -40 fore_b 20
+  key 0.22 torso -20 arm_f 300 fore_f 0 weapon 10
+  key 0.34 torso -10 arm_f 440 fore_f 0 weapon 10
+  key 0.46 torso -20 arm_f 580 fore_f 0 weapon 10
+  key 0.58 torso -16 arm_f 720 fore_f 0 weapon 10
+  key 0.75 torso -6 head 6 arm_b 20 fore_b 60 arm_f 760 fore_f 55 weapon 75
+end
+
+move jump_slash
+  input air_fire
+  height high
+  hit weapon 5
+  damage 8
+  push 90
+  stun 0.36
+  active 0.1 0.28
+  sfx swing clash
+  key 0    torso -6 head 6 arm_b 50 fore_b 95 thigh_b 25 shin_b -95 arm_f 50 fore_f 50 weapon 80 thigh_f 75 shin_f -105
+  key 0.08 torso 10 arm_f 170 fore_f 30 weapon 60
+  key 0.2  torso -20 arm_f 70 fore_f 0 weapon 10
+  key 0.45 torso -6 arm_f 50 fore_f 50 weapon 80
+end
+
+move block
+  key 0    torso -2 head 4 arm_b 70 fore_b 90 thigh_b -26 shin_b -4 arm_f 95 fore_f 75 thigh_f 16 shin_f -16 weapon 75
+end
+
+move block_low
+  key 0    torso -26 head 22 arm_b 30 fore_b 60 thigh_b 15 shin_b -100 arm_f 40 fore_f 70 thigh_f 85 shin_f -105 weapon 75
+end
+
+move hurt
+  key 0    torso -6 head 6 arm_b 20 fore_b 60 thigh_b -22 shin_b -4 arm_f 40 fore_f 55 thigh_f 18 shin_f -14 weapon 75 weapon 75
+  key 0.06 torso 24 head 22 arm_f 10 fore_f 50 arm_b -20 fore_b 40 thigh_f 26 shin_f -6
+  key 0.3  torso -6 head 6 arm_b 20 fore_b 60 thigh_b -22 shin_b -4 arm_f 40 fore_f 55 thigh_f 18 shin_f -14 weapon 75
+end
+
+move hurt_low
+  key 0    torso -6 head 6 arm_b 20 fore_b 60 thigh_b -22 shin_b -4 arm_f 40 fore_f 55 thigh_f 18 shin_f -14 weapon 75 weapon 75
+  key 0.06 torso -34 head 20 arm_f 20 fore_f 40 thigh_f 5 shin_f -30 thigh_b -10 shin_b -20
+  key 0.3  torso -6 head 6 arm_b 20 fore_b 60 thigh_b -22 shin_b -4 arm_f 40 fore_f 55 thigh_f 18 shin_f -14 weapon 75
+end
+
+move stagger
+  key 0    torso -6 head 6 arm_b 20 fore_b 60 thigh_b -22 shin_b -4 arm_f 40 fore_f 55 thigh_f 18 shin_f -14 weapon 75 weapon 75
+  key 0.1  torso 22 head 10 arm_f -30 fore_f 30 arm_b -50 fore_b 20 thigh_f 30 shin_f -10 thigh_b -30
+  key 0.5  torso 18 head 12 arm_f -20 fore_f 40
+  key 0.7  torso -6 head 6 arm_b 20 fore_b 60 thigh_b -22 shin_b -4 arm_f 40 fore_f 55 thigh_f 18 shin_f -14 weapon 75
+end
+
+move fall
+  key 0    torso 20 head 20 arm_b -20 fore_b 40 thigh_b -10 shin_b -10 arm_f 10 fore_f 50 thigh_f 26 shin_f -6 weapon 75
+  key 0.25 rot 50 torso 10 head 10 thigh_f 50 shin_f -40 thigh_b 30 shin_b -30 arm_f 120 fore_f 30 arm_b 140 fore_b 20
+  key 0.45 rot 88 torso 4 head -10 thigh_f 20 shin_f -10 thigh_b 10 shin_b -5 arm_f 150 fore_f 20 arm_b 170 fore_b 10
+  key 0.8  rot 90 torso 2 head -14
+end
+
+move getup
+  key 0    rot 90 torso 2 head -14 thigh_f 20 shin_f -10 thigh_b 10 shin_b -5 arm_f 150 fore_f 20 arm_b 170 fore_b 10 weapon 75
+  key 0.2  rot 40 torso -40 head 30 thigh_f 100 shin_f -130 thigh_b 60 shin_b -130 arm_f 60 fore_f 20 arm_b 40 fore_b 20
+  key 0.38 rot 0 torso -20 head 18 arm_b 40 fore_b 100 thigh_b 15 shin_b -100 arm_f 60 fore_f 90 thigh_f 85 shin_f -105
+  key 0.55 torso -6 head 6 arm_b 20 fore_b 60 thigh_b -22 shin_b -4 arm_f 40 fore_f 55 thigh_f 18 shin_f -14 weapon 75
+end
+
+move ko
+  key 0    torso 20 head 20 arm_b -20 fore_b 40 thigh_b -10 shin_b -10 arm_f 10 fore_f 50 thigh_f 26 shin_f -6 weapon 75
+  key 0.3  rot 45 torso 15 head 15 thigh_f 50 shin_f -40 thigh_b 30 shin_b -30 arm_f 130 fore_f 30 arm_b 150 fore_b 20
+  key 0.55 rot 90 torso 4 head -12 thigh_f 30 shin_f -30 thigh_b 5 shin_b -4 arm_f 165 fore_f 10 arm_b 175 fore_b 30
+  key 0.7  rot 90 torso 2 head -16 thigh_f 25 shin_f -20 arm_f 170 fore_f 0
+end
+
+move victory
+  key 0    torso -6 head 6 arm_b 20 fore_b 60 thigh_b -22 shin_b -4 arm_f 40 fore_f 55 thigh_f 18 shin_f -14 weapon 75 weapon 75
+  key 0.35 torso 4 head -6 arm_f 165 fore_f 10 arm_b 20 fore_b 120 thigh_f 8 shin_f -4 thigh_b -8 shin_b 0
+  key 0.6  torso 2 head -4 arm_f 170 fore_f 0
+end
+
+move intro
+  key 0    torso -2 head 0 arm_b 0 fore_b 10 thigh_b -4 shin_b 0 arm_f 2 fore_f 10 thigh_f 4 shin_f 0 weapon 75
+  key 0.4  torso -40 head -15 arm_f 60 fore_f 100 arm_b 60 fore_b 100
+  key 0.9  torso -40 head -15
+  key 1.3  torso -6 head 6 arm_b 20 fore_b 60 thigh_b -22 shin_b -4 arm_f 40 fore_f 55 thigh_f 18 shin_f -14 weapon 75
+end
+
+move land
+  key 0    torso -20 head 18 arm_b 40 fore_b 100 thigh_b 15 shin_b -100 arm_f 60 fore_f 90 thigh_f 85 shin_f -105 weapon 75
+  key 0.15 torso -6 head 6 arm_b 20 fore_b 60 thigh_b -22 shin_b -4 arm_f 40 fore_f 55 thigh_f 18 shin_f -14 weapon 75
+end
+

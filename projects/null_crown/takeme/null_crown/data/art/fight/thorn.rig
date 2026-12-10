@@ -1,0 +1,22 @@
+# Rig for Thorn of the Verdant. Same grid as ash.rig (see there for the format):
+# sheet 256x256, 4x4 cells of 64x64, parts facing right, transparent or magenta background.
+#   row 0: head | torso | pelvis | upper arm
+#   row 1: forearm + fist | thigh | shin + bare foot | (empty)
+#   rows 2-3: (empty - Thorn fights bare-handed)
+sheet art/fight/thorn_parts.png 256 256
+cell 64 64
+scale 1
+foot 4
+body 21
+part head    0 0  32 54  33 30  hurt 10
+part torso   1 0  32 59  32 29  aux 32 32  hurt 12
+part pelvis  2 0  32 36  32 26  aux 32 38  hurt 10
+part arm_f   3 0  32 7   32 32
+part fore_f  0 1  32 7   32 34
+part thigh_f 1 1  32 6   32 36  hurt 8
+part shin_f  2 1  32 6   32 36  hurt 7
+part arm_b   3 0  32 7   32 32  shade 0.68
+part fore_b  0 1  32 7   32 34  shade 0.68
+part thigh_b 1 1  32 6   32 36  hurt 8  shade 0.7
+part shin_b  2 1  32 6   32 36  hurt 7  shade 0.7
+part weapon  0 2  22 32  104 32  span 4 1  hidden

@@ -30,6 +30,7 @@ static const Mode *mode_by_name(const char *name)
 {
     if (strcmp(name, "story") == 0) return &MODE_STORY;
     if (strcmp(name, "flight") == 0) return &MODE_FLIGHT;
+    if (strcmp(name, "fight") == 0) return &MODE_FIGHT;
     return &MODE_SOON;
 }
 

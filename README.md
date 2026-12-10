@@ -100,8 +100,8 @@ point, logging and tests).
 
 Eighteen Amiga games ported with the `sdk/amiga` compatibility layer, plus
 three Unity games rebuilt for the 3DO's cel engine (Planet Chomp, Spectral
-Keep and Rolling Steel) and Iso Blaster's The Null Crown (its story and flight
-chapters so far), each on its own disc and all of them on the arcade disc behind a menu
+Keep and Rolling Steel) and Iso Blaster's The Null Crown (its story, flight
+and duel chapters so far), each on its own disc and all of them on the arcade disc behind a menu
 (`./3do build arcade && ./3do run arcade`; X in a game returns to the menu).
 
 ![The arcade menu](docs/images/games/arcade-menu.png)

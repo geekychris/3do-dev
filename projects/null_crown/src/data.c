@@ -287,6 +287,48 @@ fix fsin(fix rad)
 }
 
 fix fcos(fix rad) { return fsin(rad + FIX(1.5707963)); }
+
+/* sin with linear interpolation between the table's entries (the duellists' joints) */
+fix fsin_fine(fix rad)
+{
+    fix idx = fmul(rad, FIX(162.97466));
+    long i = (long)(idx >> 16);
+    fix a = sintab[i & (SINN - 1)], b = sintab[(i + 1) & (SINN - 1)];
+    return a + fmul(b - a, idx & 0xFFFF);
+}
+fix fcos_fine(fix rad) { return fsin_fine(rad + FIX(1.5707963)); }
+
+/* atan2 in radians (a polynomial: within 0.0001 rad) */
+fix fatan2(fix y, fix x)
+{
+    fix ax = fabsx(x), ay = fabsx(y), z, z2, r;
+    int swap;
+    if (ax == 0 && ay == 0) return 0;
+    swap = ay > ax;
+    z = swap ? fdiv(ax, ay) : fdiv(ay, ax);
+    z2 = fmul(z, z);
+    r = fmul(z, FIX(0.9998660) + fmul(z2, FIX(-0.3302995) + fmul(z2, FIX(0.1801410) + fmul(z2, FIX(-0.0851330) + fmul(z2, FIX(0.0208351))))));
+    if (swap) r = FIX(1.5707963) - r;
+    if (x < 0) r = FIX(3.1415927) - r;
+    return y < 0 ? -r : r;
+}
+
+/* a decimal number ("-0.35") in 16.16 */
+fix parse_fix(const char *s)
+{
+    long ip = 0, fp = 0, div = 1;
+    int neg = 0;
+    while (*s == ' ' || *s == '\t') s++;
+    if (*s == '-') { neg = 1; s++; }
+    else if (*s == '+') s++;
+    while (*s >= '0' && *s <= '9') ip = ip * 10 + (*s++ - '0');
+    if (*s == '.') {
+        s++;
+        while (*s >= '0' && *s <= '9' && div < 100000) { fp = fp * 10 + (*s++ - '0'); div *= 10; }
+    }
+    ip = (ip << 16) + fp * 65536 / div;
+    return neg ? -ip : ip;
+}
 fix fabsx(fix a) { return a < 0 ? -a : a; }
 fix fclamp(fix v, fix lo, fix hi) { return v < lo ? lo : v > hi ? hi : v; }
 long clampl(long v, long lo, long hi) { return v < lo ? lo : v > hi ? hi : v; }

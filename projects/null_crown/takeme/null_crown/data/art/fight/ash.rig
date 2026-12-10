@@ -1,0 +1,32 @@
+# Rig for Ash Vey. THE ONE PLACE the part-sheet layout lives: the game slices the sheet with it,
+# tools/art/placeholders_fight.py draws placeholders into it and art/modes/fight.yaml describes it.
+#
+# Sheet: 256x256, a grid of 4 columns x 4 rows of 64x64 cells, every part facing RIGHT, upright,
+# on a transparent (or pure magenta #FF00FF) background. Any square imported size works (the
+# engine samples the sheet in proportions); coordinates below are in the nominal 256x256 pixels.
+#   row 0: head | torso | pelvis | upper arm
+#   row 1: forearm + fist | thigh | shin + foot | (empty)
+#   row 2: weapon, lying horizontally across all four cells, grip on the left, point to the right
+#   row 3: (empty)
+#
+# part <name> <col> <row> <pivot x y> <tip x y> [span cols rows] [aux x y] [hurt r] [shade s] [hidden]
+#   pivot = the joint the part rotates around; tip = where the next part attaches; both
+#   cell-local pixels. Limbs hang down from their pivot; torso/pelvis/head point up.
+#   torso aux = shoulders, pelvis aux = hips. Back limbs reuse the front cells, darker.
+sheet art/fight/ash_parts.png 256 256
+cell 64 64
+scale 1
+foot 5
+body 21
+part head    0 0  31 54  33 32  hurt 10
+part torso   1 0  32 58  32 30  aux 32 33  hurt 12
+part pelvis  2 0  32 36  32 26  aux 32 38  hurt 10
+part arm_f   3 0  32 8   32 31
+part fore_f  0 1  32 8   32 33
+part thigh_f 1 1  32 6   32 34  hurt 8
+part shin_f  2 1  32 6   32 34  hurt 7
+part arm_b   3 0  32 8   32 31  shade 0.68
+part fore_b  0 1  32 8   32 33  shade 0.68
+part thigh_b 1 1  32 6   32 34  hurt 8  shade 0.7
+part shin_b  2 1  32 6   32 34  hurt 7  shade 0.7
+part weapon  0 2  22 32  104 32  span 4 1

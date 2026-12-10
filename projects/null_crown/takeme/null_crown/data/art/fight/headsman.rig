@@ -1,0 +1,23 @@
+# Rig for the Headsman. Same grid as ash.rig (see there for the format) but 80x80 cells:
+# sheet 320x320, 4x4 cells, parts facing right, transparent or magenta background.
+#   row 0: head (with the single green eye) | torso | pelvis | upper arm
+#   row 1: forearm + gauntlet | thigh | shin + foot | (empty)
+#   row 2: the cleaver-sword across all four cells, grip on the left, point to the right
+#   row 3: (empty)
+sheet art/fight/headsman_parts.png 320 320
+cell 80 80
+scale 1
+foot 7
+body 27
+part head    0 0  40 70  41 44  hurt 12
+part torso   1 0  40 76  40 34  aux 40 39  hurt 16
+part pelvis  2 0  40 42  40 28  aux 40 45  hurt 13
+part arm_f   3 0  40 9   40 40
+part fore_f  0 1  40 8   40 42
+part thigh_f 1 1  40 7   40 42  hurt 10
+part shin_f  2 1  40 7   40 43  hurt 9
+part arm_b   3 0  40 9   40 40  shade 0.66
+part fore_b  0 1  40 8   40 42  shade 0.66
+part thigh_b 1 1  40 7   40 42  hurt 10  shade 0.68
+part shin_b  2 1  40 7   40 43  hurt 9  shade 0.68
+part weapon  0 2  24 40  150 40  span 4 1
