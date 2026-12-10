@@ -1,0 +1,13 @@
+music: story
+image: story_fallen
+page
+The Kestrel came to rest in a clearing it had mostly made itself, steaming quietly in the rain.
+page
+portrait: ash
+speaker: ASH VEY
+Still breathing. The ship's mostly in one piece. The power cells aren't. Three of them were
+thrown clear on the way down, somewhere out there in the trees.
+page
+portrait: ash
+speaker: ASH VEY
+No cells, no flight. Time for a walk.

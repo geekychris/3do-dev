@@ -1,0 +1,12 @@
+music: story
+image: story_fallen
+page
+The last drone came apart in a ball of light. Ash never saw the missile behind it.
+page
+It took the Kestrel's port engine. The fortress spun past the canopy, then the moon, then
+the green curve of Verdance growing much too fast.
+page
+portrait: ash
+speaker: ASH VEY
+One engine, half a tank and a whole planet in the way. Fine. Nose up, Ash. Bring her down
+gently. Gently-ish.

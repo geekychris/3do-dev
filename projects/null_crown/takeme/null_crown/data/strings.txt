@@ -1,0 +1,43 @@
+# On-screen text, by key (key = text). Engines use their own wording when a key is missing,
+# so a pack lists only what it changes. docs/SKINNING.md lists every key.
+victory.title = THE CROWN IS BROKEN
+
+# flight (src/mode_flight.c): the guardian is the Warden's
+flight.boss.down = THE WARDEN'S GUARDIAN FALLS
+flight.boss.warning = WARNING: GUARDIAN AHEAD
+flight.boss.name = GUARDIAN
+points.boss = guardian
+
+# jungle: Ash recovers the Kestrel's three power cells and reaches Thorn's temple
+jungle.intro = FIND THE THREE POWER CELLS
+jungle.relic = VERDANT RELIC
+jungle.cell = POWER CELL
+jungle.cell.all = ALL THREE CELLS! ON TO THE TEMPLE
+jungle.sealed = ASH WON'T GO ON WITHOUT ALL THREE CELLS
+jungle.won = THE TEMPLE STEPS
+jungle.won.sub = THE KESTREL'S POWER CELLS RECOVERED
+jungle.obj.cell = POWER CELL
+
+# explore: the Crown's keys and the throne room
+explore.key = A CROWN KEY!
+explore.key.last = THE LAST CROWN KEY! FIND THE THRONE DOOR
+explore.throne.open = THE THRONE DOOR OPENS. THE CROWN WAITS.
+explore.throne.key = MORE CROWN KEY
+explore.throne.keys = MORE CROWN KEYS
+explore.foe.wisp = A NULL WISP
+explore.edit.tool.throne = THRONE DOOR (GOAL)
+explore.edit.tool.key = CROWN KEY
+explore.edit.tool.cell = ENERGY CELL (+LIFE)
+explore.edit.tool.start = START (ASH)
+explore.edit.tool.wisp = NULL WISP (DRIFTS)
+explore.edit.help.12 = ASH JUMPS ONE BLOCK UP OR ONE TILE ACROSS.
+
+# puzzle (the Crown Lattice): the engine's defaults are neutral
+puzzle.overload = OVERLOAD - THE WARDEN STIRS
+puzzle.reset = THE LATTICE RESETS
+puzzle.solved = LATTICE ROUTED
+puzzle.wake = THE WARDEN WAKES
+puzzle.wake.sub = THE LATTICE WILL RESET
+puzzle.finale = THE CROWN IS SEVERED
+puzzle.finale.sub = EVERY KEY'S POWER RUNS THROUGH THE LATTICE
+puzzle.intro.hint = TURN THE CONDUITS - ROUTE EVERY KEY TO ITS NODE
