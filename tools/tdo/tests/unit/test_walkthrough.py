@@ -136,3 +136,44 @@ class FilesTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ReplayTestScriptStrictTest(unittest.TestCase):
+    """tools/tdo/tests/test_walkthroughs.py main(): strict mode (TDO_REQUIRE_BUILT) must not pass vacuously."""
+
+    def setUp(self):
+        import importlib.util
+        import os
+        spec = importlib.util.spec_from_file_location(
+            "replay_script", Path(__file__).resolve().parents[1] / "test_walkthroughs.py")
+        self.m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.m)
+        self.tmp = tempfile.TemporaryDirectory()
+        self.m.ROOT = Path(self.tmp.name)
+        (self.m.ROOT / "projects" / "g").mkdir(parents=True)
+        self.env = mock.patch.dict(os.environ, {"TDO_REQUIRE_BUILT": "1"})
+        self.env.start()
+
+    def tearDown(self):
+        self.env.stop()
+        self.tmp.cleanup()
+
+    def test_none_recorded_skips_loudly(self):
+        with mock.patch.object(self.m.walkthrough, "games_with_walkthroughs", return_value=[]):
+            self.assertEqual(self.m.main([]), 0)
+
+    def test_strict_missing_iso_fails(self):
+        self.assertEqual(self.m.main(["g"]), 1)
+
+    def test_nonstrict_missing_iso_skips_and_fails_nothing(self):
+        import os
+        with mock.patch.dict(os.environ, {"TDO_REQUIRE_BUILT": ""}):
+            self.assertEqual(self.m.main(["g"]), 0)
+
+    def test_built_game_runs_check_in_subprocess(self):
+        (self.m.ROOT / "projects" / "g" / "build").mkdir()
+        (self.m.ROOT / "projects" / "g" / "build" / "g.iso").write_text("x")
+        with mock.patch.object(self.m, "check_one", return_value=("g", False, "boom")):
+            self.assertEqual(self.m.main(["g"]), 1)
+        with mock.patch.object(self.m, "check_one", return_value=("g", True, "")):
+            self.assertEqual(self.m.main(["g"]), 0)

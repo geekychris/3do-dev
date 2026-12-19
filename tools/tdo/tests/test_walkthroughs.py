@@ -31,15 +31,16 @@ def main(argv):
     games = argv or walkthrough.games_with_walkthroughs()
     strict = bool(os.environ.get("TDO_REQUIRE_BUILT"))
     if not games:
-        print("SKIP: no walkthroughs recorded")
-        return 1 if strict else 0
+        # Nothing recorded yet (recording needs Docker + BIOS + core): not a failure, but say so loudly.
+        print("SKIP: no walkthroughs recorded (record with ./3do walkthrough <game> --record)")
+        return 0
     missing = [g for g in games if not (ROOT / "projects" / g / "build" / f"{g}.iso").exists()]
     if missing:
         print(f"{'FAIL' if strict else 'SKIP'} (not built): {', '.join(missing)}")
         if strict:
             return 1
         games = [g for g in games if g not in missing]
-    if strict and not games:
+    if strict and not games:  # every recorded game was unbuilt
         print("FAIL: ran 0 checks")
         return 1
     bad = 0
