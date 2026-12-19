@@ -158,8 +158,14 @@ class ReplayTestScriptStrictTest(unittest.TestCase):
         self.env.stop()
         self.tmp.cleanup()
 
-    def test_none_recorded_skips_loudly(self):
+    def test_strict_none_recorded_fails(self):
         with mock.patch.object(self.m.walkthrough, "games_with_walkthroughs", return_value=[]):
+            self.assertEqual(self.m.main([]), 1)
+
+    def test_nonstrict_none_recorded_skips_loudly(self):
+        import os
+        with mock.patch.dict(os.environ, {"TDO_REQUIRE_BUILT": ""}), \
+                mock.patch.object(self.m.walkthrough, "games_with_walkthroughs", return_value=[]):
             self.assertEqual(self.m.main([]), 0)
 
     def test_strict_missing_iso_fails(self):
