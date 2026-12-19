@@ -13,6 +13,9 @@ dependencies = [
   "uvicorn>=0.30",
 ]
 
+[project.optional-dependencies]
+ui = ["playwright>=1.40"]
+
 [project.scripts]
 tdo = "tdo.cli:main"
 tdo-mcp = "tdo.mcp_server:main"

@@ -1,0 +1,87 @@
+"""Playwright UI test for /debug and /disasm against dbtest. Skipped without Playwright, the core or the build.
+
+    pip install playwright && playwright install chromium   (the optional `ui` extra)
+    TDO_UI_SHOTS=build/ui-shots .venv/bin/python tools/tdo/tests/ui/test_debugger_ui.py
+"""
+import os
+import sys
+import threading
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[4]
+sys.path.insert(0, str(ROOT / "tools" / "tdo" / "src"))
+ISO = ROOT / "projects" / "dbtest" / "build" / "dbtest.iso"
+failures = []
+
+
+def check(name, ok):
+    print(f"  {'PASS' if ok else 'FAIL'} {name}")
+    if not ok:
+        failures.append(name)
+
+
+def main():
+    try:
+        from playwright.sync_api import sync_playwright
+        import uvicorn
+        from tdo import devbench
+    except Exception as e:
+        print(f"SKIP: {e}")
+        return 0
+    if not ISO.exists():
+        print("SKIP: build dbtest first")
+        return 0
+    shots = Path(os.environ.get("TDO_UI_SHOTS", ROOT / "build" / "ui-shots"))
+    shots.mkdir(parents=True, exist_ok=True)
+    port = 3391
+    server = uvicorn.Server(uvicorn.Config(devbench.make_app(), port=port, log_level="warning"))
+    threading.Thread(target=server.run, daemon=True).start()
+    time.sleep(1.5)
+    base = f"http://127.0.0.1:{port}"
+    import json
+    import urllib.request
+
+    def post(path, body):
+        req = urllib.request.Request(base + path, json.dumps(body).encode(), {"Content-Type": "application/json"})
+        return json.load(urllib.request.urlopen(req, timeout=120))
+    post("/api/sessions", {"target": str(ISO)})
+    post("/api/cmd/run_until", {"text": "dbtest: ready", "max_frames": 1500})
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        pg = b.new_page(viewport={"width": 1400, "height": 900})
+        pg.goto(base + "/debug")
+        post("/api/cmd/break", {"addr": "fact"})
+        post("/api/cmd/continue", {"max_frames": 120})
+        pg.reload()
+        pg.wait_for_selector("#status.halted", timeout=15000)
+        check("halted status shown", "halted" in pg.inner_text("#status"))
+        check("source line highlighted", pg.locator(".ln.cur").count() == 1)
+        check("call stack rendered", pg.locator("#frames .row").count() >= 2)
+        pg.screenshot(path=str(shots / "debug_halted.png"))
+        pg.click("#bOver")
+        pg.wait_for_timeout(1500)
+        pg.fill("#wExpr", "dbt_counter + 1")
+        pg.click("#wAdd")
+        pg.wait_for_timeout(500)
+        check("watch expression shown", "dbt_counter + 1" in pg.inner_text("#watch"))
+        pg.fill("#bAddr", "fact")
+        pg.fill("#bCond", "r0 == 3")
+        pg.click("#bAdd")
+        pg.wait_for_timeout(500)
+        check("conditional breakpoint listed", "r0 == 3" in pg.inner_text("#bps"))
+        pg.click("#hwGo")
+        pg.wait_for_timeout(500)
+        check("hardware inspector renders", "regs" in pg.inner_text("#hw"))
+        pg.screenshot(path=str(shots / "debug_panels.png"))
+        pg.goto(base + "/disasm?project=dbtest")
+        pg.wait_for_selector(".row", timeout=15000)
+        check("disasm lists lines", pg.locator(".row").count() > 10)
+        pg.screenshot(path=str(shots / "disasm.png"))
+        b.close()
+    print(f"{'FAIL' if failures else 'PASS'}: debugger ui")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
