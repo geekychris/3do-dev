@@ -24,10 +24,9 @@ jobs:
         run: ./setup.sh
 
       # ./3do selftest (run by setup.sh) already runs the debugger emulator test and the per-game
-      # walkthrough replays. Once every game is recorded (./3do walkthrough <game> --record),
-      # enforce completeness on the host side too:
+      # walkthrough replays. Host-side check of the committed walkthrough files:
       - name: Walkthrough completeness
-        run: PYTHONPATH=tools/tdo/src TDO_ROOT="$PWD" TDO_REQUIRE_WALKTHROUGHS="${{ vars.TDO_REQUIRE_WALKTHROUGHS }}" python3 -m unittest tools/tdo/tests/unit/test_walkthroughs_meta.py -v
+        run: PYTHONPATH=tools/tdo/src TDO_ROOT="$PWD" python3 -m unittest tools/tdo/tests/unit/test_walkthroughs_meta.py -v
 
       - name: Doctor
         run: ./3do doctor

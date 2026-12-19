@@ -3,6 +3,7 @@ only that game. CI only (needs Docker/Norcroft, BIOS, core and built ISOs):
 
     .venv/bin/python tools/tdo/tests/test_walkthroughs.py [game ...]
 """
+import os
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -28,13 +29,19 @@ def check_one(game: str):
 
 def main(argv):
     games = argv or walkthrough.games_with_walkthroughs()
+    strict = bool(os.environ.get("TDO_REQUIRE_BUILT"))
     if not games:
         print("SKIP: no walkthroughs recorded")
-        return 0
+        return 1 if strict else 0
     missing = [g for g in games if not (ROOT / "projects" / g / "build" / f"{g}.iso").exists()]
     if missing:
-        print(f"SKIP (not built): {', '.join(missing)}")
+        print(f"{'FAIL' if strict else 'SKIP'} (not built): {', '.join(missing)}")
+        if strict:
+            return 1
         games = [g for g in games if g not in missing]
+    if strict and not games:
+        print("FAIL: ran 0 checks")
+        return 1
     bad = 0
     with ThreadPoolExecutor(max_workers=2) as ex:
         for game, ok, out in ex.map(check_one, games):

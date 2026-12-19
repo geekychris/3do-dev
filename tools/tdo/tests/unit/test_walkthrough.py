@@ -106,7 +106,7 @@ class FilesTest(unittest.TestCase):
         self.assertEqual(wt.load("g")["end"]["frame"], 100)
         self.assertEqual(wt.info("g")["steps"], 2)
         self.assertEqual(wt.games_in_docs(), ["rock_blaster", "g"])
-        self.assertIn("not recorded yet", wt.index_markdown())
+        self.assertIn("tracked in RETROKIT-25", wt.index_markdown())
 
     def test_bad_names_and_files(self):
         with self.assertRaises(wt.WalkthroughError):
