@@ -483,6 +483,52 @@ def emu_disasm(location: str = "pc", count: int = 16) -> str:
 
 
 @server.tool()
+def disasm_range(project: str = "", file: str = "", load: int = 0, addr: str = "", count: int = 64) -> str:
+    """Whole-image ARM listing of a built project (AIF + .sym) or a repo file: labels, code/data split
+    (manual > executed trace > static descent), xref counts. addr: address, label or 'entry'."""
+    from . import disasm
+    d = disasm.api_range(project or None, file or None, load, addr or None, count)
+    rows = [f"{l['addr']:08x}  {l['bytes']:<16} {('<' + l['label'] + '>') if l['label'] else '':<18} "
+            f"{l['text']}" + (f"   ; {l['comment']}" if l['comment'] else "") for l in d["lines"]]
+    return _j({"stats": d["stats"], "warnings": d["warnings"]}) + "\n" + "\n".join(rows)
+
+
+@server.tool()
+def disasm_xrefs(project: str, addr: str) -> str:
+    """Cross references (bl, b, ldr literal, pointer) to an address in a project image."""
+    from . import disasm
+    return _j(disasm.api_xrefs(project, None, 0, addr))
+
+
+@server.tool()
+def disasm_annotate(project: str, addr: str = "", label: str | None = None, comment: str | None = None,
+                    region_start: str = "", region_end: str = "", region_type: str = "") -> str:
+    """Save a label / comment at addr, or a manual region (type code|data|text|words|bytes) in
+    projects/<project>/disasm.json. Empty label/comment removes it."""
+    from . import disasm
+    region = {"start": region_start, "end": region_end, "type": region_type} if region_type else None
+    return _j(disasm.api_annotate(project, addr or None, label, comment, region))
+
+
+@server.tool()
+def disasm_export(project: str) -> str:
+    """Export a project image as armasm source (byte-identical round trip checked)."""
+    from . import disasm
+    d = disasm.api_export(project)
+    return f"; roundtrip_ok={d['roundtrip_ok']}\n" + d["text"]
+
+
+@server.tool()
+def disasm_coverage(project: str, action: str = "status", frames: int = 300) -> str:
+    """Executed-code coverage for the disassembler. action=capture runs FRAMES frames of the
+    current session (sampled PCs); status | clear work without a session."""
+    from . import disasm
+    if action == "capture":
+        return _j(_call("coverage", action="capture", frames=frames, project=project))
+    return _j(disasm.api_coverage(project, action))
+
+
+@server.tool()
 def emu_symbols(pattern: str = ".", limit: int = 50) -> str:
     """Search the program's symbols (regex) with runtime addresses."""
     return _j(_call("symbols", pattern=pattern, limit=limit))

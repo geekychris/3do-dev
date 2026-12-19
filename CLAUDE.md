@@ -39,6 +39,9 @@ OS introspection (reads Portfolio structures from RAM, works while halted/crashe
 "graphics"|"audio"|"files")`, `os_item(n)`, `os_memory_map`, `os_snapshot` then
 `os_diff` (leaked items, CPU per task), `emu_syscalls("start")`/`("fetch")` (named SWIs),
 `emu_profile(frames)`, `emu_crashes`. See docs/devbench.md.
+Disassembler (static, no session needed): `disasm_range(project, addr)`, `disasm_xrefs`,
+`disasm_annotate`, `disasm_export` (armasm, byte-identical round trip), `disasm_coverage`;
+web page `/disasm`. See docs/DISASSEMBLER.md.
 Details: docs/emulator-harness.md.
 
 - Frames are 1/60 s of guest time; headless runs ~15x real time.

@@ -576,6 +576,44 @@ class Controller:
              "sp": _h(h.sp), "lr": _h(h.lr), "caller": self.s.symbolize(h.lr), "hit": h.hits}
             for h in hits[-int(max_entries):]]}
 
+    def cmd_disasm_range(self, addr="pc", count: int = 64, base: int = 0, size: int = 0x200000):
+        """Whole-memory listing of the LIVE guest RAM (labels, code/data split, xrefs) from ADDR."""
+        from . import disasm
+        e = self.emu
+        a = e.regs()["pc"] if addr == "pc" else self._sym(addr)
+        img = disasm.load_live(e.read_mem, int(base), int(size))
+        an = disasm.Analysis(img, set())
+        return {"lines": an.lines(a, int(count)), "stats": an.stats()}
+
+    def cmd_coverage(self, action: str = "status", frames: int = 300, interval: int = 200,
+                     project: str = ""):
+        """Executed-code coverage for the disassembler: action=capture (run FRAMES frames, sample the PC
+        every INTERVAL instructions and merge it into build/disasm/<project>.cov.json), status, clear.
+        Sampled, not exact: it proves code, never data."""
+        from . import disasm
+        name = project or (self.s.symbols.program.name if self.s.symbols else "")
+        if not name:
+            raise ValueError("project= is required")
+        if action == "clear":
+            disasm.clear_coverage(name)
+            return {"project": name, "pcs": 0}
+        if action == "status":
+            return {"project": name, "pcs": len(disasm.load_coverage(name)), "mode": "sampled"}
+        if action != "capture":
+            raise ValueError("action must be capture, status or clear")
+        e = self.emu
+        base = self.s.load_base()
+        if base is None:
+            raise RuntimeError("program is not loaded yet")
+        self.s.apply_input()
+        e.prof_enable(int(interval))
+        e.step(int(frames))
+        samples = e.prof_samples()
+        e.prof_enable(0)
+        pcs = {pc - base for pc, _ in samples if base <= pc < base + 0x400000}
+        return {"project": name, "new_samples": len(pcs), "pcs": disasm.save_coverage(name, pcs),
+                "mode": "sampled"}
+
     def cmd_profile(self, frames: int = 300, interval: int = 1500, top: int = 25):
         """Sample the PC every ~INTERVAL instructions while running FRAMES frames; per-function %."""
         import collections

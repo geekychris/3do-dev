@@ -332,6 +332,11 @@ requests.post(f"{B}/cmd/run_until", json={"text": "AMIGA3DO: frame=250"})
 print(requests.get(f"{B}/cmd/os_memory", params={"per_page": "false"}).json())
 ```
 
+## Disassembler
+
+`/disasm` and `/api/disasm/{range,xrefs,annotate,export,coverage}` list a built project's whole
+image with labels, code/data split and cross references; see [DISASSEMBLER.md](DISASSEMBLER.md).
+
 ## MCP
 
 The stdio server (`.mcp.json`, used by Claude Code) and DevBench's `/mcp` are the same

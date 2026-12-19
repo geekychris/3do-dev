@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>3DO Disassembler</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:dark;--bg:#16181d;--fg:#d8dce3;--mut:#7d8590;--acc:#e07a5f;--line:#262a33}
+body{margin:0;background:var(--bg);color:var(--fg);font:13px ui-monospace,Menlo,Consolas,monospace}
+header{display:flex;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+header a{color:var(--acc);text-decoration:none}
+input,select,button{background:#1f232b;color:var(--fg);border:1px solid var(--line);padding:3px 6px;font:inherit;border-radius:3px}
+button{cursor:pointer}
+#list{padding:4px 12px}
+.row{display:flex;gap:12px;white-space:pre;padding:0 2px;line-height:1.5}
+.row:hover{background:#1d2128}
+.row.sel{background:#2a2f3a}
+.a{color:var(--mut);width:70px}.b{color:#5c6370;width:130px}.l{color:var(--acc);width:150px;overflow:hidden}
+.t{flex:1}.c{color:#6a9955}
+.code .t{color:#d8dce3}.data .t{color:#8fa6c2}
+.trace .a{color:#8bc34a}
+a.x{color:#7aa2f7;cursor:pointer}
+#side{position:fixed;right:0;top:44px;bottom:0;width:300px;background:#1b1e25;border-left:1px solid var(--line);padding:8px;overflow:auto}
+#warn{color:#e0b341}
+</style></head><body>
+<header>
+ <a href="/">DevBench</a> <b>Disassembler</b>
+ <label>project <select id="proj"></select></label>
+ <label>go to <input id="goto" size="14" placeholder="entry / 0x1000 / label"></label>
+ <button id="go">Go</button> <button id="more">+256</button>
+ <button id="exp">Export armasm</button>
+ <label><input type="checkbox" id="trace" checked> use trace coverage</label>
+ <span id="stats"></span> <span id="warn"></span>
+</header>
+<div id="list"></div>
+<div id="side"><b>Cross references</b><div id="xr">Click an address or a label.</div><hr>
+ <b>Annotate</b><div><input id="alabel" placeholder="label" size="20"><br>
+ <input id="acomment" placeholder="comment" size="30"><br>
+ <select id="rtype"><option value="">region type…</option><option>code</option><option>data</option><option>text</option><option>words</option></select>
+ <input id="rend" size="10" placeholder="region end">
+ <button id="save">Save</button> <span id="msg"></span></div></div>
+<script src="/static/disasm.js"></script>
+</body></html>

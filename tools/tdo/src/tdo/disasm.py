@@ -627,3 +627,150 @@ def _parse_dcb(s: str) -> bytes:
             out.append(int(s[i:j], 0))
             i = j
     return bytes(out)
+
+
+# ------------------------------------------------------------- coverage / service
+def cov_path(name: str) -> Path:
+    return _root() / "build" / "disasm" / f"{check_name(name)}.cov.json"
+
+
+def load_coverage(name: str) -> set[int]:
+    try:
+        return {int(a) for a in json.loads(cov_path(name).read_text()).get("pcs", [])}
+    except (OSError, ValueError):
+        return set()
+
+
+def save_coverage(name: str, pcs, mode: str = "sampled") -> int:
+    with _lock:
+        have = load_coverage(name) | {int(p) & ~3 for p in pcs}
+        p = cov_path(name)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_suffix(f".tmp{os.getpid()}")
+        tmp.write_text(json.dumps({"mode": mode, "pcs": sorted(have)}))
+        os.replace(tmp, p)
+        return len(have)
+
+
+def clear_coverage(name: str):
+    try:
+        cov_path(name).unlink()
+    except OSError:
+        pass
+
+
+_cache: dict[tuple, Analysis] = {}
+
+
+def _mtime(p: Path) -> float:
+    try:
+        return p.stat().st_mtime
+    except OSError:
+        return 0.0
+
+
+def get_analysis(project: str | None = None, file: str | None = None, load: int = 0,
+                 use_trace: bool = True) -> tuple[Analysis, list[str]]:
+    """Cached analysis of a project image or a repo file, with annotations and coverage."""
+    if bool(project) == bool(file):
+        raise DisasmError("give exactly one of project= or file=")
+    if project:
+        check_name(project)
+        pdir = _root() / "projects" / project
+        key = (project, _mtime(pdir / "build" / "disc" / "LaunchMe"), _mtime(pdir / "build" / f"{project}.sym"))
+        img_loader = lambda: load_project(project)           # noqa: E731
+    else:
+        p = Path(file)
+        p = p if p.is_absolute() else _root() / p
+        key = (str(p), load, _mtime(p))
+        img_loader = lambda: load_file(p, load)               # noqa: E731
+    name = project or re.sub(r"[^A-Za-z0-9_-]", "_", Path(file).stem)
+    key += (_mtime(annotation_path(name)), _mtime(cov_path(name)) if use_trace else 0)
+    with _lock:
+        hit = _cache.get(key)
+    img = None
+    if hit is None:
+        img = img_loader()
+        annot, warns = load_annotations(name, img.sha1)
+        an = Analysis(img, load_coverage(name) if use_trace else None, annot)
+        an.name, an.warnings = name, warns
+        with _lock:
+            for k in [k for k in _cache if k[0] == key[0]]:
+                del _cache[k]
+            _cache[key] = an
+        hit = an
+    return hit, hit.warnings
+
+
+# ---------------------------------------------------- shared REST / MCP operations
+def _addr(v, default=0) -> int:
+    if v in (None, ""):
+        return default
+    try:
+        return int(str(v), 0) & M32
+    except ValueError:
+        raise DisasmError(f"bad address {v!r}")
+
+
+def api_range(project=None, file=None, load=0, addr=None, count=64, use_trace=True) -> dict:
+    an, warns = get_analysis(project, file, _addr(load), use_trace)
+    count = max(1, min(int(count), 2000))
+    start = an.img.base
+    if addr in (None, ""):
+        pass
+    elif addr == "entry" and an.img.entry is not None:
+        start = an.img.entry
+    elif isinstance(addr, str) and not re.match(r"^(0x)?[0-9A-Fa-f]+$", addr):
+        rev = {v: k for k, v in an.labels.items()}
+        if addr in an.img.symbols:
+            start = an.img.symbols[addr]
+        elif addr in rev:
+            start = rev[addr]
+        else:
+            raise DisasmError(f"unknown label {addr!r}")
+    else:
+        start = _addr(addr, an.img.base)
+    return {"name": an.name, "source": an.img.source, "base": an.img.base, "end": an.img.end,
+            "entry": an.img.entry, "sha1": an.img.sha1, "warnings": warns, "stats": an.stats(),
+            "lines": an.lines(start, count)}
+
+
+def api_xrefs(project=None, file=None, load=0, addr=None) -> dict:
+    an, _ = get_analysis(project, file, _addr(load))
+    a = _addr(addr)
+    return {"addr": a, "label": an.name_for(a), "xrefs": an.xrefs_to(a)}
+
+
+def api_annotate(project: str, addr=None, label=None, comment=None, region=None,
+                 remove_region=None) -> dict:
+    an, _ = get_analysis(project)
+    kw: dict = {}
+    if label is not None:
+        kw["label"] = (_addr(addr), label or None)
+    if comment is not None:
+        kw["comment"] = (_addr(addr), comment or None)
+    if region is not None:
+        kw["region"] = {"start": _addr(region.get("start")), "end": _addr(region.get("end")),
+                        "type": region.get("type")}
+    if remove_region is not None:
+        kw["remove_region"] = _addr(remove_region)
+    if not kw:
+        raise DisasmError("nothing to change")
+    d = update_annotations(project, an.img.sha1, **kw)
+    return {"labels": len(d["labels"]), "comments": len(d["comments"]), "regions": d["regions"]}
+
+
+def api_export(project=None, file=None, load=0) -> dict:
+    an, _ = get_analysis(project, file, _addr(load))
+    text = export_armasm(an, an.name)
+    return {"name": an.name, "text": text, "bytes": len(an.img.data),
+            "roundtrip_ok": assemble_export(text, an.img.base) == an.img.data}
+
+
+def api_coverage(project: str, action: str = "status") -> dict:
+    check_name(project)
+    if action == "clear":
+        clear_coverage(project)
+    elif action != "status":
+        raise DisasmError("action must be status or clear (capture needs a live session: emu_cmd coverage)")
+    return {"project": project, "pcs": len(load_coverage(project)), "mode": "sampled"}

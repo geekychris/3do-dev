@@ -363,7 +363,38 @@ async def favicon(request: Request):
     return Response(svg, media_type="image/svg+xml")
 
 
+def _disasm_api(fn):
+    """Wrap a disasm.api_* call: validation errors -> 400, missing build -> 404."""
+    async def h(request: Request):
+        from . import disasm
+        try:
+            args = await args_of(request)
+            return ok(await run_in_threadpool(lambda: fn(**args)))
+        except disasm.DisasmError as ex:
+            return err(str(ex), 404 if "LaunchMe" in str(ex) else 400)
+        except (TypeError, ValueError) as ex:
+            return err(str(ex), 400)
+    return h
+
+
+def _disasm_routes():
+    from . import disasm
+    return [
+        Route("/api/disasm/range", _disasm_api(disasm.api_range)),
+        Route("/api/disasm/xrefs", _disasm_api(disasm.api_xrefs)),
+        Route("/api/disasm/annotate", _disasm_api(disasm.api_annotate), methods=["POST"]),
+        Route("/api/disasm/export", _disasm_api(disasm.api_export)),
+        Route("/api/disasm/coverage", _disasm_api(disasm.api_coverage), methods=["GET", "POST"]),
+    ]
+
+
+async def disasm_page(request: Request):
+    return FileResponse(WEB / "disasm.html")
+
+
 ROUTES = [
+    Route("/disasm", disasm_page),
+    *_disasm_routes(),
     Route("/", index),
     Route("/favicon.ico", favicon),
     Route("/api/health", health),
