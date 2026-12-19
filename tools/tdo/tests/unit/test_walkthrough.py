@@ -259,7 +259,7 @@ class RecordFlowTest(unittest.TestCase):
     def test_hello_record_script_uses_recorder(self):
         import importlib.util
         spec = importlib.util.spec_from_file_location(
-            "rec_hello", Path(__file__).resolve().parents[3] / "projects" / "hello" / "record_walkthrough.py")
+            "rec_hello", Path(__file__).resolve().parents[4] / "projects" / "hello" / "record_walkthrough.py")
         m = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(m)
 
