@@ -7,6 +7,8 @@
 # Also host-side (new, RETROKIT-12): armdec, disasm*, expr, callstack, debugger logic (fake CPU), rewind,
 # hwinspect, dwarfline, walkthrough schema/meta tests. The emulator, Playwright UI and per-game replay
 # tests (tools/tdo/tests/{emu,ui,test_walkthroughs.py}) run only in ./3do selftest / GitHub ci.yml.
+# hello's walkthrough is recorded one-off by a person (`./3do walkthrough record hello`), never by Jenkins;
+# until committed, the meta test skips with a reason (TDO_REQUIRE_WALKTHROUGHS=1 makes that a failure).
 #
 # NOT run in CI (they need Docker, the Norcroft toolchain, the BIOS or the
 # libretro emulator core, none of which exist in a Jenkins pr-check pod):

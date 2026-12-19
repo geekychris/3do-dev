@@ -24,8 +24,11 @@ jobs:
         run: ./setup.sh
 
       # ./3do selftest (run by setup.sh) already runs the debugger emulator test and replays every
-      # game that has a recorded walkthrough.inputs. Host-side check of the committed walkthrough files:
+      # game that has a recorded walkthrough.inputs (SKIPs with a reason while none is recorded; set the
+      # repo variable TDO_REQUIRE_WALKTHROUGHS=1 once hello is committed). Host-side check of the committed walkthrough files:
       - name: Walkthrough completeness
+        env:
+          TDO_REQUIRE_WALKTHROUGHS: ${{ vars.TDO_REQUIRE_WALKTHROUGHS }}
         run: PYTHONPATH=tools/tdo/src TDO_ROOT="$PWD" python3 -m unittest tools/tdo/tests/unit/test_walkthroughs_meta.py -v
 
       - name: Doctor

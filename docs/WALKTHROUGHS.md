@@ -7,9 +7,15 @@ screenshots under `screenshots/`. Per-game recording is tracked in RETROKIT-25. 
 **Watch walkthrough** in the DevBench Projects table. `./3do walkthrough <game> --check` replays
 headless and asserts the recorded end log line at the recorded frame.
 
-Record one (needs the built ISO, BIOS and core): `./3do walkthrough <game> --record` runs the game's
-`test.py` with `TDO_WALKTHROUGH_RECORD=1`, which logs its button inputs as captioned steps, copies its
-screenshots to `screenshots/`, and writes `walkthrough.inputs` and a `WALKTHROUGH.md` skeleton to edit.
+Record one (one-off, by a person; needs Docker, the BIOS and the built core, see `./setup.sh`):
+`./3do walkthrough record <game>` builds the ISO, records, replays the result twice to check it is
+deterministic and regenerates this index. A game with `record_walkthrough.py` (hello) uses it; otherwise
+its `test.py` runs with `TDO_WALKTHROUGH_RECORD=1`, which logs button inputs as captioned steps, copies
+screenshots to `screenshots/` and writes `walkthrough.inputs` and a `WALKTHROUGH.md` skeleton to edit.
+Then commit those files. Until a walkthrough is committed, the replay test and the meta test **skip**
+with a reason (set `TDO_REQUIRE_WALKTHROUGHS=1` to make that a failure).
+
+Status: none recorded yet; hello is the first to record (`./3do walkthrough record hello`).
 
 | Game | Walkthrough | Replay steps | End frame |
 |---|---|---|---|

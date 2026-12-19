@@ -324,10 +324,64 @@ See docs/games.md and the port notes in `projects/{game}`.
 
 
 def record(game: str) -> int:
-    """Run the game's test.py with TDO_WALKTHROUGH_RECORD=1 (needs the built ISO, BIOS and core)."""
+    """Record GAME: projects/<game>/record_walkthrough.py if present, else its test.py with
+    TDO_WALKTHROUGH_RECORD=1 (PortTest games). Needs the built ISO, BIOS and core."""
     import subprocess
-    env = {**os.environ, "TDO_WALKTHROUGH_RECORD": "1", "PYTHONPATH": str(root() / "tools" / "tdo" / "src")}
-    return subprocess.call([sys.executable, str(project_dir(game) / "test.py")], env=env, cwd=str(root()))
+    env = {**os.environ, "PYTHONPATH": str(root() / "tools" / "tdo" / "src")}
+    script = project_dir(game) / "record_walkthrough.py"
+    if not script.is_file():
+        script = project_dir(game) / "test.py"
+        env["TDO_WALKTHROUGH_RECORD"] = "1"
+    return subprocess.call([sys.executable, str(script)], env=env, cwd=str(root()))
+
+
+def record_prereqs(game: str) -> list[str]:
+    """What is missing to record GAME on this machine (empty when ready)."""
+    import shutil
+    from .core import default_core_path, default_system_dir
+    missing = []
+    if not (project_dir(game) / "Makefile").is_file():
+        missing.append(f"projects/{game}/Makefile (unknown game)")
+    if not shutil.which("docker"):
+        missing.append("docker (the Norcroft toolchain image builds the ISO: ./setup.sh)")
+    if not (default_system_dir() / "panafz10.bin").is_file():
+        missing.append("BIOS bios/panafz10.bin (scripts/fetch-bios.sh)")
+    if not default_core_path().is_file():
+        missing.append(f"patched Opera core {default_core_path()} (./setup.sh)")
+    return missing
+
+
+def record_flow(game: str, build=None, runner=None) -> int:
+    """One-off ``./3do walkthrough record GAME``: prerequisites, build, record, determinism check x2,
+    index. Prints the files a person must review and commit. Returns 2 when prerequisites are missing."""
+    import subprocess
+    missing = record_prereqs(game)
+    if missing:
+        print(f"cannot record {game}: missing prerequisites:", file=sys.stderr)
+        for m in missing:
+            print(f"  - {m}", file=sys.stderr)
+        print(f"Run ./setup.sh on a machine with Docker, then ./3do walkthrough record {game}", file=sys.stderr)
+        return 2
+    env = {**os.environ, "PYTHONPATH": str(root() / "tools" / "tdo" / "src")}
+    build = build or (lambda g: subprocess.call([str(root() / "3do"), "build", g], cwd=str(root())))
+    runner = runner or (lambda argv: subprocess.call([sys.executable, "-m", "tdo.cli", *argv],
+                                                     cwd=str(root()), env=env))
+    if build(game) != 0:
+        print(f"FAIL: build {game}", file=sys.stderr)
+        return 1
+    if record(game) != 0:
+        print(f"FAIL: recording {game}", file=sys.stderr)
+        return 1
+    for i in (1, 2):
+        if runner(["walkthrough", game, "--check"]) != 0:
+            print(f"FAIL: replay check {i}/2 of the new recording", file=sys.stderr)
+            return 1
+    (root() / "docs" / "WALKTHROUGHS.md").write_text(index_markdown())
+    print(f"\nrecorded {game}. Edit projects/{game}/WALKTHROUGH.md prose, then commit:\n"
+          f"  projects/{game}/walkthrough.inputs  projects/{game}/WALKTHROUGH.md  projects/{game}/screenshots/\n"
+          f"  docs/WALKTHROUGHS.md\n"
+          "and set TDO_REQUIRE_WALKTHROUGHS=1 in CI/selftest so a missing recording fails from then on.")
+    return 0
 
 
 # ----------------------------------------------------------------- index
@@ -339,9 +393,15 @@ def index_markdown() -> str:
              "screenshots under `screenshots/`. Per-game recording is tracked in RETROKIT-25. Replay one in a window with `./3do walkthrough <game>`, or press",
              "**Watch walkthrough** in the DevBench Projects table. `./3do walkthrough <game> --check` replays",
              "headless and asserts the recorded end log line at the recorded frame.", "",
-             "Record one (needs the built ISO, BIOS and core): `./3do walkthrough <game> --record` runs the game's",
-             "`test.py` with `TDO_WALKTHROUGH_RECORD=1`, which logs its button inputs as captioned steps, copies its",
-             "screenshots to `screenshots/`, and writes `walkthrough.inputs` and a `WALKTHROUGH.md` skeleton to edit.", "",
+             "Record one (one-off, by a person; needs Docker, the BIOS and the built core, see `./setup.sh`):",
+             "`./3do walkthrough record <game>` builds the ISO, records, replays the result twice to check it is",
+             "deterministic and regenerates this index. A game with `record_walkthrough.py` (hello) uses it; otherwise",
+             "its `test.py` runs with `TDO_WALKTHROUGH_RECORD=1`, which logs button inputs as captioned steps, copies",
+             "screenshots to `screenshots/` and writes `walkthrough.inputs` and a `WALKTHROUGH.md` skeleton to edit.",
+             "Then commit those files. Until a walkthrough is committed, the replay test and the meta test **skip**",
+             "with a reason (set `TDO_REQUIRE_WALKTHROUGHS=1` to make that a failure).", "",
+             "Status: " + (f"{len(games_with_walkthroughs())} recorded." if games_with_walkthroughs()
+                           else "none recorded yet; hello is the first to record (`./3do walkthrough record hello`)."), "",
              "| Game | Walkthrough | Replay steps | End frame |", "|---|---|---|---|"]
     have = set(games_with_walkthroughs())
     for g in games_in_docs():
@@ -356,7 +416,7 @@ def index_markdown() -> str:
 def main(argv=None):
     import argparse
     ap = argparse.ArgumentParser(prog="walkthrough")
-    ap.add_argument("game", nargs="?")
+    ap.add_argument("game", nargs="*", help="GAME, or `record GAME`")
     ap.add_argument("--check", action="store_true", help="headless replay, exit 1 on failure")
     ap.add_argument("--headless", action="store_true")
     ap.add_argument("--index", action="store_true", help="write docs/WALKTHROUGHS.md")
@@ -367,6 +427,16 @@ def main(argv=None):
         (root() / "docs" / "WALKTHROUGHS.md").write_text(index_markdown())
         print("wrote docs/WALKTHROUGHS.md")
         return 0
+    words = a.game
+    if words and words[0] == "record":
+        if len(words) != 2:
+            print("usage: walkthrough record <game>", file=sys.stderr)
+            return 2
+        return record_flow(words[1])
+    if len(words) > 1:
+        print("usage: walkthrough <game> [--check|--record|--headless] | record <game> | --index", file=sys.stderr)
+        return 2
+    a.game = words[0] if words else None
     if a.list or not a.game:
         for g in games_with_walkthroughs():
             print(g)

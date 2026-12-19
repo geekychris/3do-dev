@@ -11,6 +11,7 @@
 #   ./3do ctl [--port N] <cmd> [key=value ...]                 remote-control a session (ctl help)
 #   ./3do sessions                                             list running sessions
 #   ./3do walkthrough <game> [--check]                      replay a captioned walkthrough (--index: docs)
+#   ./3do walkthrough record <game>                         one-off: build, record, verify twice (needs Docker+BIOS+core)
 #   ./3do devbench [--open]                                    web UI + REST API (:3330)
 #   ./3do test <project> [tdo test args]                  headless test run
 #   ./3do shot <project|iso> [tdo shot args]               headless screenshot
@@ -108,8 +109,9 @@ case "$cmd" in
              || { tail -30 "$ROOT/build/selftest-remote.log"; warn "remote control suite failed"; fails=$((fails+1)); }
            for t in emu/test_debugger_dbtest.py test_walkthroughs.py; do
              step "$t"
-             TDO_REQUIRE_BUILT=1 "$ROOT/.venv/bin/python" "$ROOT/tools/tdo/tests/$t" >"$ROOT/build/selftest-$(basename "$t" .py).log" 2>&1 \
-               && ok "$t ($(grep -c '  PASS' "$ROOT/build/selftest-$(basename "$t" .py).log") checks)" \
+             lg="$ROOT/build/selftest-$(basename "$t" .py).log"
+             TDO_REQUIRE_BUILT=1 "$ROOT/.venv/bin/python" "$ROOT/tools/tdo/tests/$t" >"$lg" 2>&1 \
+               && { if grep -q '^SKIP' "$lg"; then warn "$t SKIPPED: $(grep -m1 '^SKIP' "$lg")"; else ok "$t ($(grep -c '  PASS' "$lg") checks)"; fi; } \
                || { tail -30 "$ROOT/build/selftest-$(basename "$t" .py).log"; warn "$t failed"; fails=$((fails+1)); }
            done
            [ "$fails" -eq 0 ] && ok "all projects pass" || die "$fails project(s) failed" ;;

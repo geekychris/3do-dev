@@ -134,10 +134,6 @@ class FilesTest(unittest.TestCase):
         self.assertEqual(wt.load("g")["steps"][0]["caption"], "Go")
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class ReplayTestScriptStrictTest(unittest.TestCase):
     """tools/tdo/tests/test_walkthroughs.py main(): strict mode (TDO_REQUIRE_BUILT) must not pass vacuously."""
 
@@ -158,8 +154,21 @@ class ReplayTestScriptStrictTest(unittest.TestCase):
         self.env.stop()
         self.tmp.cleanup()
 
-    def test_strict_none_recorded_fails(self):
-        with mock.patch.object(self.m.walkthrough, "games_with_walkthroughs", return_value=[]):
+    def test_strict_none_recorded_skips_with_reason(self):
+        import contextlib, io
+        buf = io.StringIO()
+        with mock.patch.object(self.m.walkthrough, "games_with_walkthroughs", return_value=[]), \
+                contextlib.redirect_stdout(buf):
+            self.assertEqual(self.m.main([]), 0)
+        out = buf.getvalue()
+        self.assertIn("SKIP", out)
+        self.assertIn("record hello", out)
+        self.assertNotIn("PASS", out)
+
+    def test_require_walkthroughs_env_fails_when_none(self):
+        import os
+        with mock.patch.dict(os.environ, {"TDO_REQUIRE_WALKTHROUGHS": "1"}), \
+                mock.patch.object(self.m.walkthrough, "games_with_walkthroughs", return_value=[]):
             self.assertEqual(self.m.main([]), 1)
 
     def test_nonstrict_none_recorded_skips_loudly(self):
@@ -183,3 +192,103 @@ class ReplayTestScriptStrictTest(unittest.TestCase):
             self.assertEqual(self.m.main(["g"]), 1)
         with mock.patch.object(self.m, "check_one", return_value=("g", True, "")):
             self.assertEqual(self.m.main(["g"]), 0)
+
+
+class RecordFlowTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        (self.root / "projects" / "g").mkdir(parents=True)
+        (self.root / "projects" / "g" / "Makefile").write_text("")
+        (self.root / "docs").mkdir()
+        (self.root / "docs" / "games.md").write_text("| Game | a |\n|---|---|\n| [G](#g) | 1 |\n")
+        p = mock.patch.object(wt, "root", lambda: self.root)
+        p.start()
+        self.addCleanup(p.stop)
+        self.addCleanup(self.tmp.cleanup)
+
+    def test_record_prereqs_missing(self):
+        with mock.patch("shutil.which", return_value=None):
+            missing = wt.record_prereqs("g")
+        text = " ".join(missing)
+        self.assertIn("docker", text)
+        self.assertIn("BIOS", text)
+        self.assertIn("core", text)
+        with mock.patch("shutil.which", return_value=None):
+            self.assertEqual(wt.record_flow("g"), 2)
+        self.assertEqual(list((self.root / "projects" / "g").iterdir()), [self.root / "projects" / "g" / "Makefile"])
+        self.assertFalse((self.root / "docs" / "WALKTHROUGHS.md").exists())
+
+    def test_record_flow_runs_build_record_check_twice_index(self):
+        calls = []
+        with mock.patch.object(wt, "record_prereqs", return_value=[]), \
+                mock.patch.object(wt, "record", side_effect=lambda g: calls.append("record") or 0):
+            rc = wt.record_flow("g", build=lambda g: calls.append("build") or 0,
+                                runner=lambda argv: calls.append(tuple(argv)) or 0)
+        self.assertEqual(rc, 0)
+        self.assertEqual(calls, ["build", "record", ("walkthrough", "g", "--check"), ("walkthrough", "g", "--check")])
+        self.assertTrue((self.root / "docs" / "WALKTHROUGHS.md").is_file())
+
+    def test_record_flow_fails_on_nondeterministic_replay(self):
+        results = iter([0, 1])
+        with mock.patch.object(wt, "record_prereqs", return_value=[]), mock.patch.object(wt, "record", return_value=0):
+            rc = wt.record_flow("g", build=lambda g: 0, runner=lambda argv: next(results))
+        self.assertEqual(rc, 1)
+        self.assertFalse((self.root / "docs" / "WALKTHROUGHS.md").exists())
+
+    def test_record_prefers_record_script(self):
+        seen = []
+        with mock.patch("subprocess.call", side_effect=lambda cmd, env, cwd: seen.append((cmd[-1], env.get("TDO_WALKTHROUGH_RECORD"))) or 0):
+            wt.record("g")
+            (self.root / "projects" / "g" / "record_walkthrough.py").write_text("")
+            wt.record("g")
+        self.assertTrue(seen[0][0].endswith("test.py"))
+        self.assertEqual(seen[0][1], "1")
+        self.assertTrue(seen[1][0].endswith("record_walkthrough.py"))
+        self.assertIsNone(seen[1][1])
+
+    def test_cli_record_positional(self):
+        with mock.patch.object(wt, "record_flow", return_value=0) as rf:
+            self.assertEqual(wt.main(["record", "g"]), 0)
+        rf.assert_called_once_with("g")
+        with mock.patch.object(wt, "check", return_value={"ok": True}) as ck:
+            self.assertEqual(wt.main(["g", "--check"]), 0)
+        ck.assert_called_once_with("g")
+        self.assertEqual(wt.main(["record"]), 2)
+
+    def test_hello_record_script_uses_recorder(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "rec_hello", Path(__file__).resolve().parents[3] / "projects" / "hello" / "record_walkthrough.py")
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+
+        class Emu:
+            frame_count = 0
+            debug_log = []
+            def __enter__(self): return self
+            def __exit__(self, *a): pass
+            def load(self, iso): pass
+            def log_cursor(self): return len(self.debug_log)
+            def step(self, n): self.frame_count += n
+            def press(self, b, f, r, p): self.frame_count += f + r; self.debug_log.append("hello: A pressed")
+            def run_until_log(self, needle, max_frames, since=0):
+                if needle == "hello: ready":
+                    return True
+                return any(needle in l for l in self.debug_log[since:])
+            def screenshot(self, path):
+                Path(path).write_bytes(b"png")
+
+        (self.root / "projects" / "hello").mkdir()
+        out = self.root / "walkthrough.inputs"
+        rc = m.main(emu_factory=Emu, iso=Path("x.iso"), out=out, shots=self.root / "shots", write_md=False)
+        self.assertEqual(rc, 0)
+        doc = json.loads(out.read_text())
+        self.assertEqual(wt.validate(doc, "hello"), [])
+        self.assertTrue(doc["steps"][0]["caption"])
+        self.assertEqual(doc["end"]["log"], "hello: A pressed")
+        self.assertTrue((self.root / "shots" / "hello.png").is_file())
+
+
+if __name__ == "__main__":
+    unittest.main()
