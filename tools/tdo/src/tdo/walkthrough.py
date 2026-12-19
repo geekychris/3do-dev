@@ -15,6 +15,7 @@ Each game also ships ``WALKTHROUGH.md`` and screenshots under ``projects/<game>/
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -273,6 +274,62 @@ class Recorder:
         return doc
 
 
+def _games_section(game: str) -> tuple[str, str]:
+    """(title, description paragraph) of GAME's section in docs/games.md."""
+    text = (root() / "docs" / "games.md").read_text()
+    for m in re.finditer(r"^### ([^\n]+)\n(?:<a id=[^\n]*\n)?\n(.*?)(?=^### |^## |\Z)", text, re.M | re.S):
+        if re.sub(r"[^a-z0-9]+", "", m.group(1).lower()) == game.replace("_", ""):
+            para = m.group(2).strip().split("\n\n")[0].strip()
+            return m.group(1), para
+    return game, ""
+
+
+def write_walkthrough_md(game: str, shots: list[str]) -> Path:
+    """WALKTHROUGH.md skeleton from docs/games.md and the recorded screenshots; edit the prose freely."""
+    title, para = _games_section(game)
+    imgs = "\n".join(f"![{s}](screenshots/{s}.png)" for s in shots)
+    md = f"""# {title}: walkthrough
+
+Replay: `./3do walkthrough {game}` (or **Watch walkthrough** in the DevBench); `--check` replays headless.
+The captioned inputs are in `walkthrough.inputs`; the recording is `walkthrough_record` mode of `./3do test {game}`
+(`./3do walkthrough {game} --record`).
+
+## Goal
+{para}
+
+## Controls
+See the description above; X returns to the title or menu.
+
+## How it plays
+Follow the captions of the replay; each step names the buttons held.
+
+## Scoring
+Points are shown on screen; see the game's source in `projects/{game}/src`.
+
+## Tips
+Replay the walkthrough and watch what the captioned inputs do.
+
+## Secrets
+None documented.
+
+## Differences from the Amiga original
+See docs/games.md and the port notes in `projects/{game}`.
+
+## Screenshots
+{imgs}
+"""
+    p = project_dir(game) / "WALKTHROUGH.md"
+    p.write_text(md)
+    return p
+
+
+def record(game: str) -> int:
+    """Run the game's test.py with TDO_WALKTHROUGH_RECORD=1 (needs the built ISO, BIOS and core)."""
+    import subprocess
+    env = {**os.environ, "TDO_WALKTHROUGH_RECORD": "1", "PYTHONPATH": str(root() / "tools" / "tdo" / "src")}
+    return subprocess.call([sys.executable, str(project_dir(game) / "test.py")], env=env, cwd=str(root()))
+
+
 # ----------------------------------------------------------------- index
 def index_markdown() -> str:
     """docs/WALKTHROUGHS.md content (generated: do not edit by hand)."""
@@ -282,6 +339,9 @@ def index_markdown() -> str:
              "screenshots under `screenshots/`. Replay one in a window with `./3do walkthrough <game>`, or press",
              "**Watch walkthrough** in the DevBench Projects table. `./3do walkthrough <game> --check` replays",
              "headless and asserts the recorded end log line at the recorded frame.", "",
+             "Record one (needs the built ISO, BIOS and core): `./3do walkthrough <game> --record` runs the game's",
+             "`test.py` with `TDO_WALKTHROUGH_RECORD=1`, which logs its button inputs as captioned steps, copies its",
+             "screenshots to `screenshots/`, and writes `walkthrough.inputs` and a `WALKTHROUGH.md` skeleton to edit.", "",
              "| Game | Walkthrough | Replay steps | End frame |", "|---|---|---|---|"]
     have = set(games_with_walkthroughs())
     for g in games_in_docs():
@@ -301,6 +361,7 @@ def main(argv=None):
     ap.add_argument("--headless", action="store_true")
     ap.add_argument("--index", action="store_true", help="write docs/WALKTHROUGHS.md")
     ap.add_argument("--list", action="store_true")
+    ap.add_argument("--record", action="store_true", help="record from the game's test.py (emulator needed)")
     a = ap.parse_args(argv)
     if a.index:
         (root() / "docs" / "WALKTHROUGHS.md").write_text(index_markdown())
@@ -310,6 +371,11 @@ def main(argv=None):
         for g in games_with_walkthroughs():
             print(g)
         return 0
+    if a.record:
+        rc = record(a.game)
+        if rc == 0:
+            (root() / "docs" / "WALKTHROUGHS.md").write_text(index_markdown())
+        return rc
     try:
         if a.check or a.headless:
             res = check(a.game)

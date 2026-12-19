@@ -42,5 +42,14 @@ class MetaTest(unittest.TestCase):
         self.assertEqual(sorted(set(wt.games_in_docs()) - set(wt.games_with_walkthroughs())), [])
 
 
+class RecordHelpersTest(unittest.TestCase):
+    def test_games_section_lookup(self):
+        title, para = wt._games_section("ace_pilot")
+        self.assertEqual(title, "Ace Pilot")
+        self.assertIn("dogfighting", para)
+        title2, _ = wt._games_section("ace_pilot2")
+        self.assertEqual(title2, "Ace Pilot 2")
+
+
 if __name__ == "__main__":
     unittest.main()

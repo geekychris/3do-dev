@@ -7,6 +7,10 @@ screenshots under `screenshots/`. Replay one in a window with `./3do walkthrough
 **Watch walkthrough** in the DevBench Projects table. `./3do walkthrough <game> --check` replays
 headless and asserts the recorded end log line at the recorded frame.
 
+Record one (needs the built ISO, BIOS and core): `./3do walkthrough <game> --record` runs the game's
+`test.py` with `TDO_WALKTHROUGH_RECORD=1`, which logs its button inputs as captioned steps, copies its
+screenshots to `screenshots/`, and writes `walkthrough.inputs` and a `WALKTHROUGH.md` skeleton to edit.
+
 | Game | Walkthrough | Replay steps | End frame |
 |---|---|---|---|
 | rock_blaster | not recorded yet | 0 | - |
