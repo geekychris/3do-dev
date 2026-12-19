@@ -392,8 +392,13 @@ async def disasm_page(request: Request):
     return FileResponse(WEB / "disasm.html")
 
 
+async def debug_page(request: Request):
+    return FileResponse(WEB / "debug.html")
+
+
 ROUTES = [
     Route("/disasm", disasm_page),
+    Route("/debug", debug_page),
     *_disasm_routes(),
     Route("/", index),
     Route("/favicon.ico", favicon),

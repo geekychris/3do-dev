@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>3DO Debugger</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/static/debug.css"></head><body>
+<header>
+ <a href="/">DevBench</a> <b>Debugger</b>
+ <span id="status" class="pill">no session</span>
+ <span class="sep"></span>
+ <button id="bRun" title="continue">Run</button>
+ <button id="bPause" title="halt">Pause</button>
+ <button id="bStep" title="single instruction">Step</button>
+ <button id="bOver" title="step over">Over</button>
+ <button id="bOut" title="step out">Out</button>
+ <button id="bLine" title="next source line (over)">Line</button>
+ <button id="bLineIn" title="next source line (into)">Line&nbsp;in</button>
+ <button id="bCursor" title="run to the selected line">To cursor</button>
+ <span class="sep"></span>
+ <button id="bRewEn" title="record snapshots to allow reverse">Record</button>
+ <button id="bBack" title="back 1 frame">&#9664; frame</button>
+ <button id="bBackI" title="back 1 instruction (needs a rebuilt core)">&#9664; insn</button>
+ <a id="dis" href="/disasm">disasm</a>
+ <span id="msg"></span>
+</header>
+<main>
+ <section id="src"><h3 id="srcTitle">Source</h3><div id="srcBody"></div>
+  <h3>Disassembly at pc</h3><pre id="asm"></pre></section>
+ <section id="side">
+  <h3>Registers</h3><div id="regs"></div>
+  <h3>Call stack <small>(best effort)</small></h3><div id="frames"></div>
+  <h3>Stack</h3><div id="stack"></div>
+  <h3>Watch</h3><div id="watch"></div>
+  <div><input id="wExpr" placeholder="expression, e.g. counter * 2"><button id="wAdd">add</button></div>
+  <h3>Breakpoints</h3><div id="bps"></div>
+  <div><input id="bAddr" placeholder="symbol / addr"><input id="bCond" placeholder="condition (optional)"><button id="bAdd">break</button></div>
+  <div><input id="wpAddr" placeholder="watch addr/symbol"><select id="wpKind"><option>write</option><option>read</option><option>access</option></select><input id="wpVal" size="8" placeholder="value=">
+   <button id="wpAdd">watch</button></div>
+  <h3>Memory</h3><div><input id="mAddr" placeholder="symbol / addr" value="sp"><button id="mGo">read</button></div><pre id="mem"></pre>
+  <h3>Hardware</h3><div><select id="hwChip"><option>clio</option><option>madam</option><option>timers</option><option>irq</option></select><button id="hwGo">inspect</button></div><pre id="hw"></pre>
+ </section>
+</main>
+<script src="/static/debug.js"></script></body></html>

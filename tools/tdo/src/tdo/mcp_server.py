@@ -529,6 +529,91 @@ def disasm_coverage(project: str, action: str = "status", frames: int = 300) -> 
 
 
 @server.tool()
+def emu_step_over(max_frames: int = 600) -> str:
+    """Step over a call (BL / MOV lr,pc idiom); other instructions single-step. Halts afterwards."""
+    return _j(_call("step_over", max_frames=max_frames))
+
+
+@server.tool()
+def emu_step_out(max_frames: int = 600) -> str:
+    """Run until the current function returns to its caller (recursion-safe), then halt."""
+    return _j(_call("step_out", max_frames=max_frames))
+
+
+@server.tool()
+def emu_step_line(mode: str = "over", max_frames: int = 600) -> str:
+    """Step to the next C source line (mode 'over' or 'into'); needs a build with DWARF."""
+    return _j(_call("step_line", mode=mode, max_frames=max_frames))
+
+
+@server.tool()
+def emu_run_to(location: str = "", file: str = "", line: int = 0, max_frames: int = 600) -> str:
+    """Run to an address/symbol, or to file:line (run to cursor)."""
+    return _j(_call("run_to", addr=location or None, file=file or None, line=line or None,
+                    max_frames=max_frames))
+
+
+@server.tool()
+def emu_break_line(file: str, line: int, cond: str = "") -> str:
+    """Breakpoint at a source line, optionally conditional (e.g. cond='r0 == 3 && counter > 10')."""
+    return _j(_call("break_line", file=file, line=line, cond=cond or None))
+
+
+@server.tool()
+def emu_break_if(location: str, cond: str = "") -> str:
+    """Breakpoint at an address/symbol that only stops when the expression is non-zero."""
+    return _j(_call("break_if", addr=location, cond=cond or None))
+
+
+@server.tool()
+def emu_watch_ex(location: str, length: int = 4, mode: str = "write", value: str = "") -> str:
+    """Watchpoint (write|read|access) with an optional value filter: stops only when the word equals value."""
+    return _j(_call("watch_ex", addr=location, length=length, mode=mode, value=value or None))
+
+
+@server.tool()
+def emu_watch_expr(expr: str, remove: bool = False) -> str:
+    """Add/remove a watch expression (registers, symbols, byte()/half()/word(), * deref, C operators)."""
+    return _j(_call("watch_expr", expr=expr, remove=remove))
+
+
+@server.tool()
+def emu_debug_state(stack_words: int = 16) -> str:
+    """One call: registers, source position, call stack (best effort), stack words, watches, breakpoints."""
+    return _j(_call("debug_state", stack_words=stack_words))
+
+
+@server.tool()
+def emu_hw_inspect(chip: str = "clio") -> str:
+    """Decode hardware registers: chip = madam | clio | timers | irq."""
+    return _j(_call("hw_inspect", chip=chip))
+
+
+@server.tool()
+def emu_rewind_enable(every: int = 5, max_mb: float = 128, enable: bool = True) -> str:
+    """Record deterministic snapshots every N frames so you can step backwards. Run with emu_rewind_run."""
+    return _j(_call("rewind_enable", every=every, max_mb=max_mb, enable=enable))
+
+
+@server.tool()
+def emu_rewind_run(frames: int = 60) -> str:
+    """Advance frames while recording rewind snapshots."""
+    return _j(_call("rewind_run", frames=frames))
+
+
+@server.tool()
+def emu_rewind(unit: str = "frame", count: int = 1) -> str:
+    """Reverse-step: go back count frames (unit='frame') or instructions (unit='insn', needs a rebuilt core)."""
+    return _j(_call("rewind", unit=unit, count=count))
+
+
+@server.tool()
+def emu_rewind_status() -> str:
+    """Rewind recorder state (snapshots, memory, whether instruction reverse is available)."""
+    return _j(_call("rewind_status"))
+
+
+@server.tool()
 def emu_symbols(pattern: str = ".", limit: int = 50) -> str:
     """Search the program's symbols (regex) with runtime addresses."""
     return _j(_call("symbols", pattern=pattern, limit=limit))
