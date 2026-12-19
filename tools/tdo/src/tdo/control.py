@@ -60,12 +60,21 @@ def _h(v: int) -> str:
     return f"0x{v:08x}"
 
 
+# commands that change guest state from the host: rewind history is dropped when they run
+MUTATING_COMMANDS = frozenset({
+    "press", "input", "sequence", "write_mem", "write_u32", "set_reg", "load_state", "reset", "reboot",
+    "restart", "hold", "release", "mouse", "lightgun", "analog"})
+
+
 class Controller:
     """Executes commands against a Session. Call only from the session thread."""
 
     def __init__(self, session):
         self.s = session
         self.log_cursor = 0
+        self._dbg = None
+        self._di = None
+        self._rw = None
 
     @property
     def emu(self):
@@ -75,6 +84,8 @@ class Controller:
         fn = getattr(self, f"cmd_{cmd}", None)
         if fn is None:
             raise ValueError(f"unknown command {cmd!r}; try 'help'")
+        if self._rw is not None and cmd in MUTATING_COMMANDS:
+            self._rw.invalidate()      # a host change makes old snapshots replay differently
         return fn(**(args or {}))
 
     @classmethod
@@ -613,6 +624,206 @@ class Controller:
         pcs = {pc - base for pc, _ in samples if base <= pc < base + 0x400000}
         return {"project": name, "new_samples": len(pcs), "pcs": disasm.save_coverage(name, pcs),
                 "mode": "sampled"}
+
+    # ================================================================ debugger (RETROKIT-12)
+    def _debugger(self):
+        from .debugger import Debugger
+        if self._dbg is None:
+            sym = self.s.symbols
+
+            def symbol(name):
+                try:
+                    self.s.load_base()
+                    return sym.address(name) if sym else None
+                except (KeyError, RuntimeError):
+                    return None
+            self._dbg = Debugger(self.emu, symbol=symbol, line_of=self._line_of, in_code=self._in_code)
+            self._dbg.user_bps = self.s.breakpoints       # one shared set with break/delete
+        return self._dbg
+
+    def _debuginfo(self):
+        if self._di is None and self.s.symbols and self.s.symbols.program.elf:
+            from .dbginfo import DebugInfo
+            prog = self.s.symbols.program
+            root = prog.iso.parent.parent
+            try:
+                self._di = DebugInfo.from_file(prog.elf, [root, repo_root() / "sdk"])
+            except Exception as ex:                       # no DWARF: asm-only view still works
+                self._di_error = str(ex)
+                self._di = False
+        return self._di or None
+
+    def _line_of(self, pc):
+        di, base = self._debuginfo(), self.s.load_base()
+        if di is None or base is None:
+            return None
+        return di.line_for_pc(pc - base)
+
+    def _in_code(self, addr):
+        base = self.s.load_base()
+        return base is not None and base <= addr < base + 0x400000
+
+    def _stop_view(self, info):
+        out = self._fmt_stop(info)
+        ln = self._line_of(info["pc"]) if info.get("halted") else None
+        if ln:
+            out["file"], out["line"] = ln
+        if "hit_temp" in info:
+            out["reached_target"] = info["hit_temp"]
+        return out
+
+    def cmd_step_over(self, max_frames: int = 600):
+        """Step over a call (BL or MOV lr,pc idiom); other instructions single-step."""
+        return self._stop_view(self._debugger().step_over(int(max_frames)))
+
+    def cmd_step_out(self, max_frames: int = 600):
+        """Run until the current function returns to its caller (recursion-safe via sp)."""
+        return self._stop_view(self._debugger().step_out(int(max_frames)))
+
+    def cmd_step_line(self, mode: str = "over", max_frames: int = 600):
+        """Step to the next source line (mode: over | into). Needs DWARF line info."""
+        return self._stop_view(self._debugger().step_line(mode, int(max_frames)))
+
+    def cmd_run_to(self, addr=None, file: str = "", line: int = 0, max_frames: int = 600):
+        """Run to an address/symbol, or to FILE:LINE (run to cursor)."""
+        a = self._sym(addr) if addr is not None else self._line_addr(file, int(line))
+        return self._stop_view(self._debugger().run_to(a, int(max_frames)))
+
+    def _line_addr(self, file, line):
+        di, base = self._debuginfo(), self.s.load_base()
+        if di is None or base is None:
+            raise RuntimeError("no source line info (is the program loaded and built with DWARF?)")
+        addrs = di.addrs_for_line(file, line)
+        if not addrs:
+            raise ValueError(f"no code at {file}:{line}")
+        return base + addrs[0]
+
+    def cmd_break_line(self, file: str, line: int, cond: str = ""):
+        """Breakpoint at FILE:LINE (optional condition expression)."""
+        a = self._line_addr(file, int(line))
+        self._debugger().add_breakpoint(a, cond or None)
+        return {"addr": _h(a), "where": self.s.symbolize(a)}
+
+    def cmd_break_if(self, addr, cond: str = ""):
+        """Breakpoint at ADDR that only stops when expression COND is non-zero (empty: unconditional)."""
+        a = self._sym(addr)
+        self._debugger().add_breakpoint(a, cond or None)
+        return {"addr": _h(a), "cond": cond or None, "where": self.s.symbolize(a)}
+
+    def cmd_watch_ex(self, addr, length: int = 4, mode: str = "write", value=None):
+        """Watchpoint (write/read/access) that only stops when the word at ADDR equals VALUE (optional)."""
+        a = self._sym(addr)
+        v = None if value in (None, "") else int(str(value), 0)
+        self._debugger().add_watch(a, int(length), mode, v)
+        self.s.watchpoints.add((a, int(length), mode))
+        return {"addr": _h(a), "len": int(length), "mode": mode, "value": v}
+
+    def cmd_watch_expr(self, expr: str, remove: bool = False):
+        """Add (or remove) a watch expression, re-evaluated at every stop in debug_state."""
+        from .expr import tokens
+        tokens(expr)
+        d = self._debugger()
+        if remove:
+            d.watch_exprs = [x for x in d.watch_exprs if x != expr]
+        elif expr not in d.watch_exprs:
+            d.watch_exprs.append(expr)
+        return {"watch_exprs": list(d.watch_exprs)}
+
+    def cmd_eval(self, expr: str):
+        """Evaluate an expression (registers, symbols, byte()/half()/word(), * deref, C operators)."""
+        v = self._debugger().evaluate(expr)
+        return {"value": v, "hex": _h(v)}
+
+    def cmd_debug_state(self, stack_words: int = 16):
+        """One call for the debugger UI: registers, source position, call stack, stack words, watches."""
+        d = self._debugger()
+        st = d.state(int(stack_words))
+        st["regs"] = {k: _h(v) for k, v in st["regs"].items()}
+        for f in st["frames"]:
+            f["symbol"] = self.s.symbolize(f["pc"])
+            f["pc"] = _h(f["pc"])
+            f["sp"] = _h(f["sp"])
+        for w in st["stack"]:
+            w["symbol"] = self.s.symbolize(w["value"])
+            w["addr"], w["value"] = _h(w["addr"]), _h(w["value"])
+        st["breakpoints"] = [{"addr": _h(a), "where": self.s.symbolize(a), "cond": d.conds.get(a)}
+                             for a in st["breakpoints"]]
+        st["halted"] = bool(self.emu.halted)
+        st["stop"] = self._stop_view(self.emu.stop_info()) if self.emu.halted else None
+        st["base"] = self.s.load_base()
+        st["source"] = bool(self._debuginfo())
+        return st
+
+    def cmd_source_view(self, file: str = "", line: int = 0, context: int = 12, pc=None):
+        """Source text around FILE:LINE (or the line of PC) from the project; files are served from the repo only."""
+        di = self._debuginfo()
+        if di is None:
+            raise RuntimeError("no DWARF line info for this program")
+        if pc is not None:
+            ln = self._line_of(self._sym(pc))
+            if ln is None:
+                raise ValueError("no line info at that address")
+            file, line = ln
+        p = di.resolve_source(file)
+        if p is None:
+            raise FileNotFoundError(f"source {file!r} not found inside the project or sdk")
+        text = p.read_text(errors="replace").splitlines()
+        lo = max(1, int(line) - int(context))
+        hi = min(len(text), int(line) + int(context))
+        return {"file": file, "path": str(p.relative_to(repo_root())) if str(p).startswith(str(repo_root())) else p.name,
+                "line": int(line), "first": lo,
+                "lines": [{"n": n, "text": text[n - 1], "addrs": [
+                    _h(self.s.load_base() + a) for a in di.addrs_for_line(file, n)] if self.s.load_base() is not None else []}
+                    for n in range(lo, hi + 1)]}
+
+    def cmd_hw_inspect(self, chip: str = "clio"):
+        """Decode hardware registers: chip = madam | clio | timers | irq (raw words + set bits)."""
+        from . import hwinspect
+        e = self.emu
+        peek = getattr(e, "hw_peek", None)
+        src = "hw_peek" if peek else "read_mem"
+        if not peek:
+            peek = lambda a: int.from_bytes(e.read_mem(a, 4).ljust(4, b"\0")[:4], "big")   # noqa: E731
+        return dict(hwinspect.inspect(chip, peek), source=src)
+
+    # ---- reverse stepping
+    def _rewinder(self):
+        from .rewind import Rewinder
+        if self._rw is None:
+            self._rw = Rewinder(self.emu)
+        return self._rw
+
+    def cmd_rewind_enable(self, every: int = 5, max_mb: float = 128, enable: bool = True):
+        """Start (or stop) recording snapshots every EVERY frames; run with rewind_run so they are taken."""
+        from .rewind import Rewinder
+        if not enable:
+            if self._rw:
+                self._rw.disable()
+            return {"enabled": False}
+        self._rw = Rewinder(self.emu, every=int(every), max_mb=float(max_mb))
+        self._rw.enable(self.emu.frame_count)
+        return self._rw.status()
+
+    def cmd_rewind_run(self, frames: int = 60):
+        """Advance FRAMES frames while recording rewind snapshots (use instead of continue/step when rewinding)."""
+        rw = self._rewinder()
+        self.s.apply_input()
+        rw.run(int(frames))
+        return rw.status()
+
+    def cmd_rewind(self, unit: str = "frame", count: int = 1):
+        """Go back COUNT frames (or instructions, if the core has an instruction counter)."""
+        rw = self._rewinder()
+        if unit == "frame":
+            rw.reverse_frames(int(count))
+            return dict(rw.status(), halted=bool(self.emu.halted))
+        if unit == "insn":
+            return rw.reverse_insns(int(count))
+        raise ValueError("unit must be frame or insn")
+
+    def cmd_rewind_status(self):
+        """Rewind recorder state: snapshots, memory use, whether instruction reverse is available."""
+        return self._rewinder().status()
 
     def cmd_profile(self, frames: int = 300, interval: int = 1500, top: int = 25):
         """Sample the PC every ~INTERVAL instructions while running FRAMES frames; per-function %."""
