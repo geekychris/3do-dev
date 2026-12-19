@@ -1,0 +1,19 @@
+# Jenkins pr-check for 3do-dev: the host side only.
+#
+# Runs the stdlib-only Python host modules of tools/tdo (symbols, kernel,
+# osinspect, elffix, swinames, control helpers) and tools/modgen's modlib
+# under unittest. No setup step: nothing is downloaded or installed.
+#
+# NOT run in CI (they need Docker, the Norcroft toolchain, the BIOS or the
+# libretro emulator core, none of which exist in a Jenkins pr-check pod):
+#   - tools/tdo/tests/test_remote.py
+#   - projects/*/test.py (emulator-driven game tests)
+#   - ./3do selftest
+#   - the Docker/Norcroft project builds and ./setup.sh
+# The GitHub workflow ci.yml still covers the full path.
+stack: generic
+commands:
+  verify: PYTHONPATH=tools/tdo/src TDO_ROOT="$PWD" python3 -m unittest discover -s tools/tdo/tests/unit -v
+environment:
+  env: {TZ: UTC, PYTHONDONTWRITEBYTECODE: "1"}
+  capabilities: [python-3]
