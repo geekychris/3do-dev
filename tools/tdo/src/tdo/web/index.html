@@ -424,7 +424,8 @@ async function loadProjects() {
     ["built", "built", r => r.built ? new Date(r.built * 1000).toLocaleString() : '<span class="dim">not built</span>'],
     ["_", "", r => `<button class="small" onclick="build('${r.name}')">build</button>
       ${r.iso ? `<button class="small" onclick="quickRun('${r.name}')">run</button>` : ""}
-      <button class="small" onclick="testProj('${r.name}')">test</button>`]]);
+      <button class="small" onclick="testProj('${r.name}')">test</button>
+      ${r.walkthrough ? `<button class="small" onclick="watchWt('${r.name}')">Watch walkthrough</button>` : ""}`]]);
 }
 async function build(n) {
   $("buildOut").textContent = "building " + n + "…";
@@ -435,6 +436,10 @@ async function testProj(n) {
   $("buildOut").textContent = "testing " + n + "…";
   const r = await fetch(`/api/projects/${n}/test`, {method: "POST"}).then(r => r.json());
   $("buildOut").textContent = r.output || r.error; toast(`test ${n}: exit ${r.exit}`, r.exit !== 0);
+}
+async function watchWt(n) {
+  try { await http("POST", `/api/walkthroughs/${n}/play`); toast("replaying walkthrough of " + n + " in a window"); }
+  catch (e) { toast(e.message, true); }
 }
 async function quickRun(n) { $("newTarget").value = n; startSession(); }
 async function loadSummary() {

@@ -337,6 +337,13 @@ print(requests.get(f"{B}/cmd/os_memory", params={"per_page": "false"}).json())
 `/disasm` and `/api/disasm/{range,xrefs,annotate,export,coverage}` list a built project's whole
 image with labels, code/data split and cross references; see [DISASSEMBLER.md](DISASSEMBLER.md).
 
+## Debugger and walkthroughs
+
+`/debug` is the source-level debugger page (run/pause/step/over/out/line, run to cursor, gutter breakpoints,
+conditions, watchpoints, watch expressions, registers, call stack, memory, hardware, reverse frame):
+[DEBUGGER.md](DEBUGGER.md). The Projects table has a **Watch walkthrough** button for games with a recorded
+walkthrough ([WALKTHROUGHS.md](WALKTHROUGHS.md)): it opens a window and replays the captioned input script.
+
 ## MCP
 
 The stdio server (`.mcp.json`, used by Claude Code) and DevBench's `/mcp` are the same

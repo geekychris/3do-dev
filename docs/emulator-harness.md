@@ -138,3 +138,17 @@ s.close(stop=True)
 
 `tools/tdo/tests/test_remote.py` exercises all of this end to end (run by
 `./3do selftest`).
+
+
+## Planned harness additions (RETROKIT-12, not built yet)
+
+The debugger and disassembler work with the current harness and degrade gracefully; these hooks would make them
+exact. Each must be capability-flagged in `core.py` (`has_*`) so an already built core keeps working:
+
+| hook | enables | today |
+|---|---|---|
+| `tdo_insn_count()` | instruction-level reverse (`rewind unit=insn`) | frame reverse only, `rewind_status.insn == false` |
+| `tdo_hw_peek(addr)` (side-effect-free chip register read) | exact `hw_inspect` | `read_mem`, may not reach chip registers |
+| exact executed-PC set | exact disassembler coverage | sampled PCs (`coverage`, `emu_profile` machinery) |
+
+Needs the Opera sources (`./scripts/build-emulator.sh`) and a regenerated or additional patch under `emulator/patches/`.

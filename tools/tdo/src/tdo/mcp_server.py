@@ -614,6 +614,31 @@ def emu_rewind_status() -> str:
 
 
 @server.tool()
+def walkthrough_list() -> str:
+    """Games with a recorded walkthrough (captioned replayable input script) and the games still missing one."""
+    from . import walkthrough
+    have = walkthrough.games_with_walkthroughs()
+    return _j({"games": [walkthrough.info(g) for g in have],
+               "missing": [g for g in walkthrough.games_in_docs() if g not in have]})
+
+
+@server.tool()
+def walkthrough_play(game: str, check: bool = False) -> str:
+    """Replay a game's walkthrough. check=True runs it headless in a subprocess and returns pass/fail;
+    otherwise opens a window session and plays it with captions."""
+    import sys
+    from . import walkthrough
+    walkthrough.load(game)
+    args = [sys.executable, "-m", "tdo.cli", "walkthrough", game] + (["--check"] if check else [])
+    if check:
+        r = subprocess.run(args, cwd=str(ROOT), capture_output=True, text=True, timeout=1800)
+        return _j({"exit": r.returncode, "output": (r.stdout + r.stderr)[-2000:]})
+    subprocess.Popen(args, cwd=str(ROOT), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     start_new_session=True)
+    return _j({"started": game})
+
+
+@server.tool()
 def emu_symbols(pattern: str = ".", limit: int = 50) -> str:
     """Search the program's symbols (regex) with runtime addresses."""
     return _j(_call("symbols", pattern=pattern, limit=limit))

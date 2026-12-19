@@ -1,0 +1,48 @@
+"""Replay test per game: each emulator check runs in its own subprocess, so a crash or hang fails
+only that game. CI only (needs Docker/Norcroft, BIOS, core and built ISOs):
+
+    .venv/bin/python tools/tdo/tests/test_walkthroughs.py [game ...]
+"""
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tools" / "tdo" / "src"))
+
+from tdo import walkthrough  # noqa: E402
+
+TIMEOUT = 900
+
+
+def check_one(game: str):
+    try:
+        r = subprocess.run([sys.executable, "-m", "tdo.cli", "walkthrough", game, "--check"], cwd=str(ROOT),
+                           capture_output=True, text=True, timeout=TIMEOUT,
+                           env={**__import__("os").environ, "PYTHONPATH": str(ROOT / "tools" / "tdo" / "src")})
+        return game, r.returncode == 0, (r.stdout + r.stderr)[-400:]
+    except subprocess.TimeoutExpired:
+        return game, False, f"timeout after {TIMEOUT}s"
+
+
+def main(argv):
+    games = argv or walkthrough.games_with_walkthroughs()
+    if not games:
+        print("SKIP: no walkthroughs recorded")
+        return 0
+    missing = [g for g in games if not (ROOT / "projects" / g / "build" / f"{g}.iso").exists()]
+    if missing:
+        print(f"SKIP (not built): {', '.join(missing)}")
+        games = [g for g in games if g not in missing]
+    bad = 0
+    with ThreadPoolExecutor(max_workers=2) as ex:
+        for game, ok, out in ex.map(check_one, games):
+            print(f"  {'PASS' if ok else 'FAIL'} walkthrough {game}" + ("" if ok else f"  {out}"))
+            bad += not ok
+    print(f"{'FAIL' if bad else 'PASS'}: walkthroughs ({len(games)} checked)")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

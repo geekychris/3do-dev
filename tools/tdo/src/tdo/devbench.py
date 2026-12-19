@@ -199,7 +199,8 @@ async def projects(request: Request):
                     arcade[k.strip()] = v.strip()
             out.append({"name": d.name, "iso": str(isos[0].relative_to(ROOT)) if isos else None,
                         "built": isos[0].stat().st_mtime if isos else None,
-                        "title": arcade.get("title"), "test": (d / "test.py").exists()})
+                        "title": arcade.get("title"), "test": (d / "test.py").exists(),
+                        "walkthrough": (d / "walkthrough.inputs").exists()})
     return ok({"projects": out})
 
 
@@ -396,7 +397,42 @@ async def debug_page(request: Request):
     return FileResponse(WEB / "debug.html")
 
 
+async def walkthroughs(request: Request):
+    from . import walkthrough
+    have = walkthrough.games_with_walkthroughs()
+    return ok({"games": [walkthrough.info(g) for g in have], "expected": walkthrough.games_in_docs()})
+
+
+async def walkthrough_one(request: Request):
+    from . import walkthrough
+    g = request.path_params["game"]
+    try:
+        info = walkthrough.info(g)
+        md = walkthrough.project_dir(g) / "WALKTHROUGH.md"
+        info["markdown"] = md.read_text() if md.is_file() else None
+        return ok(info)
+    except walkthrough.WalkthroughError as ex:
+        return err(str(ex), 404 if "no " in str(ex) else 400)
+
+
+async def walkthrough_play(request: Request):
+    """Watch walkthrough: open a window session and replay the captioned script in it."""
+    import sys
+    from . import walkthrough
+    g = request.path_params["game"]
+    try:
+        walkthrough.load(g)
+    except walkthrough.WalkthroughError as ex:
+        return err(str(ex), 404 if "no " in str(ex) else 400)
+    subprocess.Popen([sys.executable, "-m", "tdo.cli", "walkthrough", g], cwd=str(ROOT),
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    return ok({"started": g})
+
+
 ROUTES = [
+    Route("/api/walkthroughs", walkthroughs),
+    Route("/api/walkthroughs/{game}", walkthrough_one),
+    Route("/api/walkthroughs/{game}/play", walkthrough_play, methods=["POST"]),
     Route("/disasm", disasm_page),
     Route("/debug", debug_page),
     *_disasm_routes(),

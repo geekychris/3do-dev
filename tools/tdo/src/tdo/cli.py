@@ -309,6 +309,13 @@ def cmd_devbench(a):
     return 0
 
 
+def cmd_walkthrough(a):
+    from . import walkthrough
+    argv = ([a.game] if a.game else []) + (["--check"] if a.check else []) + \
+           (["--headless"] if a.headless else []) + (["--index"] if a.index else [])
+    return walkthrough.main(argv)
+
+
 def cmd_mcp(a):
     from .mcp_server import main as mcp_main
     mcp_main()
@@ -409,6 +416,13 @@ def main(argv=None):
     s.add_argument("--host", default="127.0.0.1", help="bind address (0.0.0.0 to expose on the LAN)")
     s.add_argument("--open", action="store_true", help="open the UI in a browser")
     s.set_defaults(fn=cmd_devbench)
+
+    s = sub.add_parser("walkthrough", help="replay a game's captioned walkthrough (--check: headless assert)")
+    s.add_argument("game", nargs="?")
+    s.add_argument("--check", action="store_true")
+    s.add_argument("--headless", action="store_true")
+    s.add_argument("--index", action="store_true", help="regenerate docs/WALKTHROUGHS.md")
+    s.set_defaults(fn=cmd_walkthrough)
 
     s = sub.add_parser("mcp", help="run the MCP server on stdio")
     s.set_defaults(fn=cmd_mcp)

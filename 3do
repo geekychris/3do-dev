@@ -10,6 +10,7 @@
 #   ./3do gdb <project> [--attach] [--window]                  gdb with symbols, connected
 #   ./3do ctl [--port N] <cmd> [key=value ...]                 remote-control a session (ctl help)
 #   ./3do sessions                                             list running sessions
+#   ./3do walkthrough <game> [--check]                      replay a captioned walkthrough (--index: docs)
 #   ./3do devbench [--open]                                    web UI + REST API (:3330)
 #   ./3do test <project> [tdo test args]                  headless test run
 #   ./3do shot <project|iso> [tdo shot args]               headless screenshot
@@ -57,6 +58,8 @@ case "$cmd" in
            p="$1"; shift; exec "$ROOT/bin/3do-make" -C "$ROOT/projects/$p" "$@" ;;
   clean)   [ $# -ge 1 ] || die "usage: ./3do clean <project>"
            exec "$ROOT/bin/3do-make" -C "$ROOT/projects/$1" clean ;;
+  walkthrough)
+           need_tdo; exec "$TDO" walkthrough "$@" ;;
   devbench)
            need_tdo; exec "$TDO" devbench "$@" ;;
   ctl|sessions)
@@ -103,6 +106,12 @@ case "$cmd" in
            "$ROOT/.venv/bin/python" "$ROOT/tools/tdo/tests/test_remote.py" >"$ROOT/build/selftest-remote.log" 2>&1 \
              && ok "remote control suite ($(grep -c '  PASS' "$ROOT/build/selftest-remote.log") checks)" \
              || { tail -30 "$ROOT/build/selftest-remote.log"; warn "remote control suite failed"; fails=$((fails+1)); }
+           for t in emu/test_debugger_dbtest.py test_walkthroughs.py; do
+             step "$t"
+             "$ROOT/.venv/bin/python" "$ROOT/tools/tdo/tests/$t" >"$ROOT/build/selftest-$(basename "$t" .py).log" 2>&1 \
+               && ok "$t ($(grep -c '  PASS' "$ROOT/build/selftest-$(basename "$t" .py).log") checks)" \
+               || { tail -30 "$ROOT/build/selftest-$(basename "$t" .py).log"; warn "$t failed"; fails=$((fails+1)); }
+           done
            [ "$fails" -eq 0 ] && ok "all projects pass" || die "$fails project(s) failed" ;;
   tdo)     need_tdo; exec "$TDO" "$@" ;;
   help|-h|--help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//' ;;
