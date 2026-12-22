@@ -118,6 +118,7 @@ def main():
         check("disasm lists lines", pg.locator(".row").count() > 10)
         pg.screenshot(path=str(shots / "disasm.png"))
         b.close()
+    post("/api/cmd/quit", {})  # the session is its own process; it outlives this one otherwise
     print(f"{'FAIL' if failures else 'PASS'}: debugger ui")
     return 1 if failures else 0
 

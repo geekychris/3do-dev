@@ -118,7 +118,7 @@ def main():
         check("unwatch removes the watchpoint", c.call("debug_state")["watchpoints"] == [])
         c.call("continue", max_frames=1)
     finally:
-        c.close() if hasattr(c, "close") else None
+        c.close(stop=True)
     print(f"{'FAIL' if failures else 'PASS'}: debugger/dbtest")
     return 1 if failures else 0
 
