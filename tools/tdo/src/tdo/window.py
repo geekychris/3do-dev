@@ -93,6 +93,7 @@ class Window:
             pass
         self.state = None
         self.osd, self.osd_until = "", 0.0
+        self.caption, self.caption_until = "", 0.0
         self.last_render = 0.0
         self.dev = None
         if audio:
@@ -112,8 +113,23 @@ class Window:
             except Exception as ex:  # noqa: BLE001
                 print(f"[tdo] audio disabled: {ex}", file=sys.stderr)
 
-    def _say(self, text):
-        self.osd, self.osd_until = text, time.time() + 2
+    def say(self, text, seconds: float | None = None):
+        """Show a short host message, or with SECONDS a caption (walkthroughs)."""
+        if seconds is None:
+            self.osd, self.osd_until = text, time.time() + 2
+        else:
+            self.caption, self.caption_until = text, time.time() + seconds
+
+    def _wrap(self, text) -> list[str]:
+        """TEXT split into lines that fit the window."""
+        room, lines = self.screen.get_width() - 12, [""]
+        for word in text.split():
+            longer = f"{lines[-1]} {word}".strip()
+            if lines[-1] and self.font.size(longer)[0] > room:
+                lines.append(word)
+            else:
+                lines[-1] = longer
+        return lines
 
     def handle_events(self):
         pg, s, emu = self.pg, self.s, self.s.emu
@@ -129,29 +145,29 @@ class Window:
                     d.mkdir(parents=True, exist_ok=True)
                     p = d / f"{s.iso.stem}-{emu.frame_count}.png"
                     emu.screenshot(p)
-                    self._say(f"saved {p.name}")
+                    self.say(f"saved {p.name}")
                 elif k == pg.K_F2:
                     s.mode = "paused" if s.mode == "running" else "running"
-                    self._say(s.mode)
+                    self.say(s.mode)
                 elif k == pg.K_F3 and s.mode == "paused":
                     emu.step(1)
                 elif k == pg.K_F5 and not emu.halted:
                     self.state = emu.save_state()
-                    self._say("state saved")
+                    self.say("state saved")
                 elif k == pg.K_F9 and self.state:
                     emu.load_state(self.state)
-                    self._say("state loaded")
+                    self.say("state loaded")
                 elif k == pg.K_F8:
                     emu.reset()
-                    self._say("reset")
+                    self.say("reset")
                 elif k == pg.K_F12:
                     if emu.halted:
                         emu.cont()
-                        self._say("CPU continue")
+                        self.say("CPU continue")
                     else:
                         emu.halt()
                         s.settle_halt()
-                        self._say("CPU halted")
+                        self.say("CPU halted")
         pressed = pg.key.get_pressed()
         held = [b for b, key in self.keys.items() if pressed[key]]
         if pressed[pg.K_ESCAPE] and "X" not in held:
@@ -188,9 +204,12 @@ class Window:
         if emu.halted:
             info = emu.stop_info()
             status = f"HALTED ({info['reason']}) pc={info['pc']:08x} – F12 continue"
-        elif self.s.mode == "paused":
+        elif self.s.mode == "paused" and now >= self.caption_until:   # a replay steps a paused session
             status = "PAUSED – F2 run, F3 frame advance"
-        for i, text in enumerate(t for t in (status, self.osd if now < self.osd_until else None) if t):
+        lines = [t for t in (status, self.osd if now < self.osd_until else None) if t]
+        if now < self.caption_until:
+            lines += self._wrap(self.caption)
+        for i, text in enumerate(lines):
             self.screen.blit(self.font.render(text, True, (255, 255, 255), (0, 0, 0)), (6, 6 + 20 * i))
         pg.display.flip()
 

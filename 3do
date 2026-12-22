@@ -107,7 +107,7 @@ case "$cmd" in
            "$ROOT/.venv/bin/python" "$ROOT/tools/tdo/tests/test_remote.py" >"$ROOT/build/selftest-remote.log" 2>&1 \
              && ok "remote control suite ($(grep -c '  PASS' "$ROOT/build/selftest-remote.log") checks)" \
              || { tail -30 "$ROOT/build/selftest-remote.log"; warn "remote control suite failed"; fails=$((fails+1)); }
-           for t in emu/test_debugger_dbtest.py test_walkthroughs.py test_disasm_armasm.py; do
+           for t in emu/test_debugger_dbtest.py emu/test_walkthrough_window.py test_walkthroughs.py test_disasm_armasm.py; do
              step "$t"
              lg="$ROOT/build/selftest-$(basename "$t" .py).log"
              TDO_REQUIRE_BUILT=1 "$ROOT/.venv/bin/python" "$ROOT/tools/tdo/tests/$t" >"$lg" 2>&1 \

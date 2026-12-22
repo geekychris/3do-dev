@@ -284,7 +284,7 @@ async def select(request: Request):
 
 # debugger commands that change state: POST only (GET -> 405)
 POST_ONLY = {"step_over", "step_out", "step_line", "run_to", "break_line", "break_if", "watch_ex",
-             "watch_expr", "coverage", "rewind_enable", "rewind_run", "rewind"}
+             "watch_expr", "coverage", "rewind_enable", "rewind_run", "rewind", "caption"}
 
 
 async def run_cmd(request: Request):

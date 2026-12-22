@@ -343,7 +343,8 @@ image with labels, code/data split and cross references; see [DISASSEMBLER.md](D
 `/debug` is the source-level debugger page (run/pause/step/over/out/line, run to cursor, gutter breakpoints,
 conditions, watchpoints, watch expressions, registers, call stack, memory, hardware, reverse frame):
 [DEBUGGER.md](DEBUGGER.md). The Projects table has a **Watch walkthrough** button for games with a recorded
-walkthrough ([WALKTHROUGHS.md](WALKTHROUGHS.md)): it opens a window and replays the captioned input script.
+walkthrough ([WALKTHROUGHS.md](WALKTHROUGHS.md)): it opens a window and replays the input script at 3DO speed,
+showing each caption on the window (session command `caption`, POST only) before its buttons are pressed.
 
 ## MCP
 

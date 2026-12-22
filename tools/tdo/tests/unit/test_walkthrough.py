@@ -317,7 +317,111 @@ class WindowedPlayTest(unittest.TestCase):
             self.assertEqual(wt.main(["g"]), 0)
         self.assertEqual(spawn.call_args.kwargs.get("mode"), "paused")
         self.assertTrue(spawn.call_args.kwargs.get("window"))
-        self.assertEqual(calls, ["replay", "run"])
+        self.assertEqual([c for c in calls if c != "caption"], ["replay", "run"])
+
+
+class FakeClock:
+    def __init__(self):
+        self.t, self.slept = 100.0, []
+
+    def __call__(self):
+        return self.t
+
+    def sleep(self, s):
+        self.slept.append(s)
+        self.t += s
+
+
+class FakeSession:
+    """Session client: records every command with the emulator frame and time it arrived at."""
+
+    def __init__(self, clock, fail_on=None):
+        self.clock, self.f, self.calls, self.fail_on = clock, 0, [], fail_on
+
+    def call(self, name, **kw):
+        self.calls.append((name, self.f, self.clock.t, kw))
+        if name == self.fail_on:
+            raise RuntimeError("boom")
+        if name == "step":
+            self.f += kw["frames"]
+        return {"status": {"frame": self.f, "log_lines": 1}, "log": {"lines": ["G: done"]},
+                "crashes": {"crashes": []}}.get(name, {})
+
+    def named(self, name):
+        return [c for c in self.calls if c[0] == name]
+
+
+class WindowedDriverTest(unittest.TestCase):
+    """What a person watching the window needs: frames drawn one by one at real speed, and captions."""
+
+    def play(self, **kw):
+        clock = FakeClock()
+        client = FakeSession(clock, **kw)
+        drv = wt.SessionDriver(client, clock=clock, sleep=clock.sleep)
+        with mock.patch("tdo.control.SessionClient.spawn", return_value=client), \
+                mock.patch.object(wt, "load", return_value=doc()), \
+                mock.patch.object(wt, "iso_path", return_value=Path("g.iso")), \
+                mock.patch.object(wt, "SessionDriver", return_value=drv), \
+                mock.patch("builtins.print"):
+            return client, wt.play_windowed("g")
+
+    def test_frames_advance_one_per_command_at_real_speed(self):
+        clock = FakeClock()
+        client = FakeSession(clock)
+        wt.SessionDriver(client, clock=clock, sleep=clock.sleep).step(120)
+        self.assertEqual([c[3] for c in client.named("step")], [{"frames": 1}] * 120)
+        self.assertAlmostEqual(clock.t - 100.0, 2.0, delta=0.05)
+
+    def test_each_caption_is_shown_before_its_press_long_enough_to_read(self):
+        client, res = self.play()
+        self.assertTrue(res["ok"], res)
+        shown = {c[3]["text"]: c for c in client.named("caption")}
+        holds = [c for c in client.named("hold") if c[3]["buttons"]]
+        for text, hold in zip(("Start", "Jump"), holds):
+            _, frame, at, args = shown[text]
+            self.assertEqual(frame, hold[1])              # same emulator frame: replay timing unchanged
+            self.assertGreaterEqual(hold[2] - at, 1.5)    # wall time to read it before the press
+            self.assertGreaterEqual(args["seconds"], 3)
+        first = client.named("caption")[0]
+        self.assertEqual(first[1], 0)                     # something to read during the lead-in
+
+    def test_failure_is_shown_in_the_window_and_the_session_resumed(self):
+        with self.assertRaisesRegex(RuntimeError, "boom"):
+            self.play(fail_on="hold")
+        clock = FakeClock()
+        client = FakeSession(clock, fail_on="hold")
+        with mock.patch("tdo.control.SessionClient.spawn", return_value=client), \
+                mock.patch.object(wt, "load", return_value=doc()), \
+                mock.patch.object(wt, "iso_path", return_value=Path("g.iso")), \
+                mock.patch("time.sleep"), mock.patch("builtins.print"):
+            self.assertRaises(RuntimeError, wt.play_windowed, "g")
+        self.assertIn("boom", client.named("caption")[-1][3]["text"])
+        self.assertEqual(client.calls[-1][0], "run")
+
+    def test_replay_that_misses_the_end_line_says_so_in_the_window(self):
+        clock = FakeClock()
+        client = FakeSession(clock)
+        d = doc(end={"log": "never", "frame": 100})
+        with mock.patch("tdo.control.SessionClient.spawn", return_value=client), \
+                mock.patch.object(wt, "load", return_value=d), \
+                mock.patch.object(wt, "iso_path", return_value=Path("g.iso")), \
+                mock.patch("time.sleep"), mock.patch("builtins.print"):
+            self.assertFalse(wt.play_windowed("g")["ok"])
+        self.assertIn("never", client.named("caption")[-1][3]["text"])
+
+
+class CaptionCommandTest(unittest.TestCase):
+    def test_caption_goes_to_the_window(self):
+        from tdo.control import Controller
+        session = mock.Mock()
+        res = Controller(session).handle("caption", {"text": "Press A\x00\n", "seconds": 4})
+        self.assertTrue(res["shown"])
+        session.window.say.assert_called_once_with("Press A", 4.0)
+
+    def test_headless_session_reports_not_shown(self):
+        from tdo.control import Controller
+        session = mock.Mock(window=None)
+        self.assertFalse(Controller(session).handle("caption", {"text": "x"})["shown"])
 
 
 if __name__ == "__main__":

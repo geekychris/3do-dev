@@ -231,6 +231,13 @@ class Controller:
         """Current core options."""
         return dict(self.emu.options)
 
+    def cmd_caption(self, text: str, seconds: float = 4.0):
+        """Show TEXT over the window's picture for SECONDS (headless sessions: nothing to show)."""
+        text = "".join(ch for ch in str(text) if ch.isprintable())[:300]
+        if self.s.window:
+            self.s.window.say(text, min(max(float(seconds), 0.0), 60.0))
+        return {"shown": self.s.window is not None}
+
     def cmd_quit(self):
         """Shut this session down."""
         self.s.quit = True
