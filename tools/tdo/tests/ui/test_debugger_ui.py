@@ -44,7 +44,8 @@ def main():
 
     def post(path, body):
         req = urllib.request.Request(base + path, json.dumps(body).encode(), {"Content-Type": "application/json"})
-        return json.load(urllib.request.urlopen(req, timeout=120))
+        out = json.load(urllib.request.urlopen(req, timeout=120))
+        return out.get("result", out)
     post("/api/sessions", {"target": str(ISO)})
     post("/api/cmd/run_until", {"text": "dbtest: ready", "max_frames": 1500})
     with sync_playwright() as p:
@@ -57,6 +58,9 @@ def main():
         pg.wait_for_selector("#status.halted", timeout=15000)
         check("halted status shown", "halted" in pg.inner_text("#status"))
         check("source line highlighted", pg.locator(".ln.cur").count() == 1)
+        pg.wait_for_function("document.querySelector('#asm').textContent.includes('=>')", timeout=15000)
+        at_pc = [x for x in pg.inner_text("#asm").splitlines() if x.startswith("=>")]
+        check("disassembly at pc shows an instruction", bool(at_pc) and "DCD" not in at_pc[0])
         check("call stack rendered", pg.locator("#frames .row").count() >= 2)
         pg.screenshot(path=str(shots / "debug_halted.png"))
         pg.click("#bOver")
@@ -72,7 +76,42 @@ def main():
         check("conditional breakpoint listed", "r0 == 3" in pg.inner_text("#bps"))
         pg.click("#hwGo")
         pg.wait_for_timeout(500)
-        check("hardware inspector renders", "regs" in pg.inner_text("#hw"))
+        check("hardware inspector shows register values", "0x02020000" in pg.inner_text("#hw"))
+        # Run honours the condition
+        pg.click("#bRun")
+        pg.wait_for_selector("#status.halted", timeout=20000)
+        pg.wait_for_timeout(2000)
+        r0 = post("/api/cmd/regs", {})["r0"]
+        check("Run stops only when the condition holds", int(r0, 16) == 3)
+        # watchpoint: add, then remove it with its x
+        pg.fill("#wpAddr", "dbt_counter")
+        pg.fill("#wpVal", "1")
+        pg.click("#wpAdd")
+        pg.wait_for_selector("[data-wp]")
+        pg.click("[data-wp]")
+        pg.wait_for_timeout(500)
+        check("watchpoint removed", pg.locator("[data-wp]").count() == 0)
+        # record, run, go back a frame and an instruction
+        post("/api/cmd/delete", {})
+        post("/api/cmd/pause", {})
+        post("/api/cmd/continue", {"max_frames": 1})
+        pg.click("#bRewEn")
+        pg.wait_for_timeout(500)
+        post("/api/cmd/step", {"frames": 20})
+        frame = post("/api/cmd/status", {})["frame"]
+        pg.click("#bBack")
+        pg.wait_for_selector("#status.halted", timeout=20000)
+        pg.wait_for_timeout(1000)
+        check("back one frame", post("/api/cmd/status", {})["frame"] == frame - 1
+              and "Error" not in pg.inner_text("#msg"))
+        pg.click("#bStep")
+        pg.wait_for_timeout(500)
+        regs = post("/api/cmd/regs", {})
+        pg.click("#bStep")
+        pg.wait_for_timeout(500)
+        pg.click("#bBackI")
+        pg.wait_for_timeout(1500)
+        check("back one instruction", post("/api/cmd/regs", {}) == regs)
         pg.screenshot(path=str(shots / "debug_panels.png"))
         pg.goto(base + "/disasm?project=dbtest")
         pg.wait_for_selector(".row", timeout=15000)

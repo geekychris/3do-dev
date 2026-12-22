@@ -68,7 +68,7 @@ class Debugger:
         self.watches.pop((addr, length, kind), None)
 
     # ---------------------------------------------------------------- resume core
-    def _wants_stop(self, info: dict) -> bool:
+    def wants_stop(self, info: dict) -> bool:
         """False when a conditional breakpoint / value-filtered watch says keep going."""
         if not info.get("halted"):
             return True
@@ -98,6 +98,9 @@ class Debugger:
             added = True
         start = getattr(self.emu, "frame_count", 0)
         rejected = 0
+        # this loop judges every stop itself (the temp breakpoint may sit on a conditional one)
+        stop_filter = getattr(self.emu, "stop_filter", None)
+        self.emu.stop_filter = None
         try:
             while True:
                 frames_left = max_frames - (getattr(self.emu, "frame_count", 0) - start)
@@ -105,7 +108,7 @@ class Debugger:
                     # leaving a breakpoint: execute that instruction before arming the run
                     info0 = self.emu.stepi(1)
                     if info0["reason"] != "step":
-                        if self._wants_stop(info0):
+                        if self.wants_stop(info0):
                             return dict(info0, hit_temp=False)
                 info = self.emu.run_until_stop(max(1, frames_left))
                 if not info["halted"]:
@@ -114,10 +117,10 @@ class Debugger:
                     sp = self.emu.regs()["sp"]
                     if sp_above is None or sp > sp_above:
                         return dict(info, hit_temp=True)
-                    if info["pc"] in self.user_bps and self._wants_stop(info):
+                    if info["pc"] in self.user_bps and self.wants_stop(info):
                         return dict(info, hit_temp=False)
                     continue
-                if self._wants_stop(info):
+                if self.wants_stop(info):
                     return dict(info, hit_temp=False)
                 rejected += 1
                 if max_frames - (getattr(self.emu, "frame_count", 0) - start) <= 0:
@@ -125,6 +128,7 @@ class Debugger:
                 if rejected > 100000:
                     return dict(info, reason="limit", hit_temp=False)
         finally:
+            self.emu.stop_filter = stop_filter
             if added:
                 self.emu.bp_remove(temp)
 

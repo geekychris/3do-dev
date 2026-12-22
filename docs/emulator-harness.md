@@ -140,15 +140,13 @@ s.close(stop=True)
 `./3do selftest`).
 
 
-## Planned harness additions (RETROKIT-12, not built yet)
+## Harness v4 (debugger)
 
-The debugger and disassembler work with the current harness and degrade gracefully; these hooks would make them
-exact. Each must be capability-flagged in `core.py` (`has_*`) so an already built core keeps working:
+| export | used by |
+|---|---|
+| `tdo_hw_peek(addr, &out)`, `tdo_hw_vdl(out[4])` | `hw_inspect`: side-effect-free MADAM/CLIO reads, VDL pointers |
+| `tdo_insn_enable/count/set/stop_at` | instruction-level reverse (`rewind unit=insn`) |
+| `tdo_state_loaded()` | called after `retro_unserialize`: drops a halt or half-run frame |
 
-| hook | enables | today |
-|---|---|---|
-| `tdo_insn_count()` | instruction-level reverse (`rewind unit=insn`) | frame reverse only, `rewind_status.insn == false` |
-| `tdo_hw_peek(addr)` (side-effect-free chip register read) | exact `hw_inspect` | `read_mem`, may not reach chip registers |
-| exact executed-PC set | exact disassembler coverage | sampled PCs (`coverage`, `emu_profile` machinery) |
-
-Needs the Opera sources (`./scripts/build-emulator.sh`) and a regenerated or additional patch under `emulator/patches/`.
+A core built before v4 still works: hardware inspectors answer "unavailable" and only frame reverse is
+offered. Rebuild with `./scripts/build-emulator.sh`. Exact executed-PC coverage is still not provided.

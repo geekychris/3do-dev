@@ -1,11 +1,12 @@
 """Reverse-step by deterministic snapshots.
 
 The core is deterministic and retro_serialize works, but not while halted mid-frame
-(core.save_state refuses), so snapshots are taken only at frame boundaries while the emulator is
-run through :meth:`Rewinder.run`. Reversing = load the nearest earlier snapshot and replay forward
-to the target. Instruction-level reverse needs ``emu.insn_count()`` (capability-flagged harness
-counter); without it only frame reverse is offered. Any host mutation (input, memory/register
-writes, loading a state, reset) changes what a replay would do, so it clears the history.
+(core.save_state refuses), so snapshots are taken only after completed frames. While enabled the
+recorder is the emulator's ``frame_hook``, so every way of advancing (step, continue, free-run,
+single-step) is recorded, together with the joypad buttons of each frame. Reversing = load the
+nearest earlier snapshot and replay forward with those buttons. Instruction reverse uses the
+harness instruction counter; without it only frame reverse is offered. A host change the replay
+cannot repeat (memory/register write, state load, reset) clears the history via ``mutate_hook``.
 """
 from __future__ import annotations
 
@@ -26,8 +27,6 @@ class Snap:
 
 
 class Rewinder:
-    MAX_INSN_REPLAY = 2_000_000
-
     def __init__(self, emu, every: int = 5, max_mb: float | None = None, max_snaps: int = 240):
         self.emu = emu
         self.every = max(1, int(every))
@@ -35,13 +34,22 @@ class Rewinder:
                               else float(os.environ.get("TDO_REWIND_MB", "128"))) * (1 << 20))
         self.max_snaps = max_snaps
         self.snaps: list[Snap] = []
+        self.inputs: dict[int, tuple] = {}       # frame -> buttons per port while it ran
         self.enabled = False
-        self.frame = 0
-        self.has_insn = callable(getattr(emu, "insn_count", None))
+        self.has_insn = bool(getattr(emu, "has_insn_count", False))
+        self._replaying = False
+
+    @property
+    def frame(self) -> int:
+        return self.emu.frame_count
 
     # ----------------------------------------------------------------- recording
-    def _insns(self):
-        return self.emu.insn_count() if self.has_insn else None
+    def _buttons(self) -> tuple:
+        return tuple(p.buttons for p in getattr(self.emu, "ports", ()))
+
+    def _apply(self, frame: int):
+        for port, mask in zip(getattr(self.emu, "ports", ()), self.inputs.get(frame, ())):
+            port.buttons = mask
 
     def snapshot(self):
         if getattr(self.emu, "halted", False):
@@ -49,79 +57,102 @@ class Rewinder:
         data = zlib.compress(self.emu.save_state(), 1)
         if self.snaps and self.snaps[-1].frame == self.frame:
             self.snaps.pop()
-        self.snaps.append(Snap(self.frame, self._insns(), data))
+        self.snaps.append(Snap(self.frame, self.emu.insn_count() if self.has_insn else None, data))
         while len(self.snaps) > 1 and (len(self.snaps) > self.max_snaps or
                                        sum(len(s.data) for s in self.snaps) > self.max_bytes):
             self.snaps.pop(0)
+        oldest = self.snaps[0].frame
+        self.inputs = {f: b for f, b in self.inputs.items() if f >= oldest}
 
-    def enable(self, frame: int = 0):
+    def _on_frame(self):
+        self.inputs[self.frame] = self._buttons()
+        if not getattr(self.emu, "halted", False) and (not self.snaps or self.frame % self.every == 0):
+            self.snapshot()
+
+    def enable(self):
+        """Start recording. Halted mid-frame, the first snapshot is taken when the frame completes."""
         self.enabled = True
         self.snaps.clear()
-        self.frame = frame
-        self.snapshot()
+        self.inputs.clear()
+        self.emu.frame_hook = self._on_frame
+        self.emu.mutate_hook = self.invalidate
+        if self.has_insn:
+            self.emu.insn_count_enable(True)
+        if not getattr(self.emu, "halted", False):
+            self.snapshot()
 
     def disable(self):
+        if self.enabled:
+            self.emu.frame_hook = self.emu.mutate_hook = None
+            if self.has_insn:
+                self.emu.insn_count_enable(False)
         self.enabled = False
         self.snaps.clear()
+        self.inputs.clear()
 
     def invalidate(self):
         """The host changed guest state: replaying old snapshots would diverge."""
-        if self.enabled and self.snaps:
+        if not self._replaying:
             self.snaps.clear()
-
-    def run(self, frames: int) -> int:
-        """Advance FRAMES frames, snapshotting every ``every`` frames. Returns the current frame."""
-        if not self.enabled:
-            raise RewindError("rewind is not enabled")
-        if not self.snaps:
-            self.snapshot()                    # history was cleared by a mutation: start again
-        for _ in range(int(frames)):
-            self.emu.step(1)
-            self.frame += 1
-            if self.frame % self.every == 0:
-                self.snapshot()
-        return self.frame
+            self.inputs.clear()
 
     # ----------------------------------------------------------------- reversing
+    def _need_history(self):
+        if not self.enabled or not self.snaps:
+            raise RewindError("no rewind history: enable it (Record), then run at least one frame")
+
     def _restore(self, snap: Snap):
-        self.emu.load_state(zlib.decompress(snap.data))
-        self.frame = snap.frame
+        self.snaps = [s for s in self.snaps if s.frame <= snap.frame]
+        self._replaying = True
+        try:
+            self.emu.load_state(zlib.decompress(snap.data))
+        finally:
+            self._replaying = False
+        self.emu.frame_count = snap.frame
+        if self.has_insn:
+            self.emu.set_insn_count(snap.insns)
+
+    def _replay_frame(self):
+        self._apply(self.frame + 1)
+        self.emu.step(1)
 
     def reverse_frames(self, n: int = 1) -> int:
-        if not self.enabled or not self.snaps:
-            raise RewindError("no rewind history (enable it, then run frames with rewind_run)")
+        self._need_history()
+        if int(n) < 1:
+            raise RewindError("count must be at least 1")
         target = self.frame - int(n)
         cands = [s for s in self.snaps if s.frame <= target]
         if not cands:
             raise RewindError(f"history starts at frame {self.snaps[0].frame}, cannot reach {target}")
-        snap = cands[-1]
-        self.snaps = [s for s in self.snaps if s.frame <= snap.frame]
-        self._restore(snap)
-        for _ in range(target - snap.frame):
-            self.emu.step(1)
-            self.frame += 1
-            if self.frame % self.every == 0 and self.frame != snap.frame:
-                self.snapshot()
+        self._restore(cands[-1])
+        while self.frame < target:
+            before = self.frame
+            self._replay_frame()
+            if self.frame == before:
+                raise RewindError(f"replay stopped at frame {before}")
+        self.inputs = {f: b for f, b in self.inputs.items() if f <= target}
         return self.frame
 
-    def reverse_insns(self, n: int = 1) -> dict:
+    def reverse_insns(self, n: int = 1) -> int:
+        """Halt N executed instructions before the current position. Returns the frame."""
         if not self.has_insn:
             raise RewindError("this core has no instruction counter; use frame reverse "
                               "(rebuild the emulator with ./scripts/build-emulator.sh)")
-        if not self.enabled or not self.snaps:
-            raise RewindError("no rewind history")
-        cur = self.emu.insn_count()
-        target = cur - int(n)
-        cands = [s for s in self.snaps if s.insns is not None and s.insns <= target]
+        self._need_history()
+        if int(n) < 1:
+            raise RewindError("count must be at least 1")
+        end = self.frame
+        target = self.emu.insn_count() - int(n)
+        cands = [s for s in self.snaps if s.insns <= target]
         if not cands:
             raise RewindError("target is before the oldest snapshot")
-        snap = cands[-1]
-        if target - snap.insns > self.MAX_INSN_REPLAY:
-            raise RewindError("too far for instruction replay; reverse by frames first")
-        self.snaps = [s for s in self.snaps if s.frame <= snap.frame]
-        self._restore(snap)
-        info = self.emu.stepi(target - snap.insns) if target > snap.insns else None
-        return {"frame": self.frame, "insns": self.emu.insn_count(), "stop": info}
+        self._restore(cands[-1])
+        self.emu.stop_at_insn(target)
+        while not self.emu.halted and self.frame <= end:
+            self._replay_frame()
+        if not self.emu.halted:
+            raise RewindError("replay did not reach the target instruction")
+        return self.frame
 
     def status(self) -> dict:
         return {"enabled": self.enabled, "frame": self.frame, "every": self.every,

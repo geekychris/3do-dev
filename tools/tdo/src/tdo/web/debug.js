@@ -38,8 +38,8 @@ async function refresh() {
   if (st.halted) {
     const f = st.frames[0];
     cur = {file: st.line ? st.line[0] : null, line: st.line ? st.line[1] : null};
-    if (st.source && st.line) await showSource(st.line[0], st.line[1]); else $("srcBody").textContent = st.source ? "no line info at pc" : "no DWARF for this program: use the disassembly below";
-    try { const d = await cmd("disasm_range", {addr: f.pc, count: 10}); $("asm").textContent = d.lines.map(l => `${l.addr === parseInt(f.pc) ? "=> " : "   "}${l.addr.toString(16).padStart(8, "0")}  ${l.bytes}  ${l.text}`).join("\n"); } catch (e) { $("asm").textContent = e.message; }
+    if (st.source && st.line) await showSource(st.line[0], st.line[1]); else $("srcTitle").textContent = "Source", $("srcBody").textContent = st.source ? "no line info at pc" : "no DWARF for this program: use the disassembly below";
+    try { const d = await cmd("disasm", {addr: f.pc, count: 10}); $("asm").textContent = d.listing || d.error; } catch (e) { $("asm").textContent = e.message; }
   }
 }
 
@@ -69,7 +69,7 @@ $("bps").addEventListener("click", async e => {
   if (e.target.dataset.wp) { const [a, l, k] = e.target.dataset.wp.split(":"); await act("unwatch", {addr: +a, length: +l, kind: k}); }
 });
 $("watch").addEventListener("click", async e => { if (e.target.dataset.w) await act("watch_expr", {expr: e.target.dataset.w, remove: true}); });
-$("bRun").onclick = () => act("continue", {max_frames: 0});
+$("bRun").onclick = () => act("run", {speed: 1});
 $("bPause").onclick = () => act("halt");
 $("bStep").onclick = () => act("stepi");
 $("bOver").onclick = () => act("step_over");
@@ -77,7 +77,7 @@ $("bOut").onclick = () => act("step_out");
 $("bLine").onclick = () => act("step_line", {mode: "over"});
 $("bLineIn").onclick = () => act("step_line", {mode: "into"});
 $("bCursor").onclick = () => selLine ? act("run_to", {file: $("srcBody").dataset.file, line: selLine}) : say("click a source line first", true);
-$("bRewEn").onclick = () => act("rewind_enable", {});
+$("bRewEn").onclick = async () => { if (await act("rewind_enable", {})) say("recording"); };
 $("bBack").onclick = () => act("rewind", {unit: "frame", count: 1});
 $("bBackI").onclick = () => act("rewind", {unit: "insn", count: 1});
 $("wAdd").onclick = () => $("wExpr").value && act("watch_expr", {expr: $("wExpr").value});

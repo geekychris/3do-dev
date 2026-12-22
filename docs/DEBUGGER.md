@@ -12,22 +12,22 @@ an assembly leaf `dbt_mix` in `src/asm.s`).
 
 | feature | command (REST/MCP `emu_*`) | notes |
 |---|---|---|
-| run / pause / step | `continue`, `halt`, `stepi` | existing commands, unchanged |
+| run / pause / step | `run`, `continue`, `halt`, `stepi` | the page's Run is `run` (free-run until a stop) |
 | step over | `step_over` | `BL`, or `MOV lr,pc` + PC write, runs to the return address; recursion-safe (stack pointer check) |
 | step out | `step_out` | return address from the call stack; recursion-safe |
 | next source line | `step_line mode=over\|into` | needs DWARF; lands only on a different line |
 | run to cursor | `run_to addr=` or `file=,line=` | temporary breakpoint |
 | line breakpoints | `break_line file,line[,cond]` | line -> address from `.debug_line` |
-| conditional breakpoints | `break_if addr,cond`; `break_line ...cond` | condition is host-evaluated at the stop; false resumes silently |
+| conditional breakpoints | `break_if addr,cond`; `break_line ...cond` | condition is host-evaluated at the stop; false resumes silently, however the CPU was started (`run`, `continue`, `step`, `press`) |
 | watchpoints | `watch` (existing), `watch_ex addr,length,mode,value` | write/read/access, optional value filter |
 | watch expressions | `watch_expr expr`, `eval expr` | re-evaluated in every `debug_state` |
 | state in one call | `debug_state` | registers, source position, call stack, stack words, watches, breakpoints |
 | source | `source_view file,line` | files are read only from inside the repo (project, `sdk/`) |
-| hardware | `hw_inspect chip=madam\|clio\|timers\|irq` | raw words + set bits, see limits |
+| hardware | `hw_inspect chip=madam\|clio\|timers\|irq\|vdl` | raw words + set bits |
 | reverse | `rewind_enable`, `rewind_run`, `rewind unit=frame\|insn`, `rewind_status` | see below |
 
-Expressions (`tdo/expr.py`, no `eval`): numbers, `r0..r15 sp lr pc cpsr`, flags `fn fz fc fv`, symbols and
-globals, `byte() half() word()`, unary `*` (word read), `+ - * / % << >> & | ^ ~ ! == != < > <= >= && ||`.
+Expressions (`tdo/expr.py`, no `eval`): numbers, `r0..r15 sp lr pc cpsr`, flags `fn fz fc fv`, symbols
+(a symbol is its **address**: write `*dbt_counter` for the value of a global), `byte() half() word()`, unary `*` (word read), `+ - * / % << >> & | ^ ~ ! == != < > <= >= && ||`.
 
 ## Access rules
 
@@ -53,29 +53,29 @@ right after a `BL` (or a `MOV lr,pc; MOV pc,rX` pair). Each frame carries `confi
 
 ## Reverse stepping
 
-`rewind_enable` records a zlib-compressed `retro_serialize` snapshot every N frames (default 5), bounded by
-count and `TDO_REWIND_MB` (default 128). Snapshots only exist at frame boundaries (the core refuses to serialize
-while halted mid-frame), so frames must advance through `rewind_run`, not `continue`. `rewind unit=frame` loads
-the nearest earlier snapshot and replays forward (the core is deterministic). `unit=insn` additionally needs an
-instruction counter in the core (`emu.insn_count()`, not in the current harness: it reports
-`insn: false` and refuses). Any host change (input, memory/register writes, load state, reset) clears the history.
+`rewind_enable` (the page's *Record*) records a zlib-compressed `retro_serialize` snapshot every N frames
+(default 5), bounded by count and `TDO_REWIND_MB` (default 128), together with the joypad buttons of every
+frame. Every way of advancing is recorded. Snapshots exist only at frame boundaries (the core refuses to
+serialize while halted mid-frame), so after enabling, at least one frame must complete before you can go back.
+`rewind unit=frame` loads the nearest earlier snapshot, replays forward (the core is deterministic) and leaves
+the CPU halted at that frame boundary; `unit=insn` halts that many executed instructions before the current
+one, using the harness instruction counter. There is no reverse-continue. Memory/register writes, loading a
+state, reset, a core option change and mouse/analog/lightgun input clear the history.
 
 ## Hardware inspectors
 
-`hw_inspect` reads MADAM (`0x03300000`), CLIO (`0x03400000`), the 16 timers and the IRQ words through
-`emu.hw_peek` when the core provides it, otherwise through `read_mem`, which may not reach the chip registers
-(the result says `source`). Output is raw words with set-bit lists plus a handful of named registers.
-`hwinspect.decode_vdl` walks VDL chains in DRAM. Task, item, graphics and audio views stay in the OS tab
-(`os_inspect`).
+`hw_inspect` reads MADAM (`0x03300000`), CLIO (`0x03400000`), the 16 timers and the IRQ words through the
+harness' side-effect-free `tdo_hw_peek`, and `chip=vdl` walks the display list the video processor is using.
+Only registers the Opera core models are named; output is raw words with set-bit lists. On a core built
+before harness v4 the command answers `available: false` (rebuild with `./scripts/build-emulator.sh`).
+Task, item, graphics and audio views stay in the OS tab (`os_inspect`).
 
 ## Limits (honest list)
 
-- The harness C changes (instruction counter, side-effect-free hardware peek, exact coverage set) are **not**
-  in `emulator/ext` yet: they need a rebuilt core and the Opera sources. Everything above degrades without them
-  (frame-only reverse, `read_mem` hardware reads, sampled coverage).
+- Code coverage is still sampled; there is no exact-coverage hook in the core.
 - No Thumb, no DSP (Sherry) debugging, no per-cycle stepping, no reverse-continue, no DWARF locals.
-- A conditional/value-filtered stop resumes by single-stepping off the breakpoint, so very hot conditional
-  breakpoints are slow.
+- Very hot conditional breakpoints are slow.
+- A symbol in an expression has no type: it is the address, `*sym` reads one word.
 
 ## Tests
 

@@ -313,11 +313,6 @@ class Analysis:
                 w = img.data[a - img.base:a - img.base + 4]
                 if not all(32 <= b < 127 or b == 0 for b in w):     # skip string-looking symbols
                     roots.append((a, False))
-        # executed addresses are code no matter what the static pass thinks
-        for a in sorted(self.trace):
-            if self._ok(a) and self.cls[self._idx(a)] in (C_DATA,):
-                self.cls[self._idx(a)] = C_TRACE
-                self.insn[a] = decode(img.word(a), a)
         for a, trusted in roots:
             got = self._descend(a, trusted)
             if got:
@@ -326,6 +321,12 @@ class Analysis:
                     if self.cls[i] == C_DATA:
                         self.cls[i] = C_STATIC
                         self.insn[x] = ins
+        # executed addresses are code no matter what the static pass thinks. Marked after the descent:
+        # marking first would stop the descent from an executed address at its first instruction.
+        for a in sorted(self.trace):
+            if self._ok(a) and self.cls[self._idx(a)] in (C_DATA, C_STATIC):
+                self.cls[self._idx(a)] = C_TRACE
+                self.insn[a] = decode(img.word(a), a)
         for r in self.annot.get("regions", []):
             if r["type"] == "code":
                 for a in range(r["start"] & ~3, r["end"], 4):
@@ -498,6 +499,69 @@ SAFE_CHARS = set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789
 
 
 # ------------------------------------------------------------------ export
+ARMASM_MAX_LINE = 200          # armasm rejects longer source lines ("Line too long")
+
+
+def armasm_rejects(w: int) -> bool:
+    """True for encodings the kit's armasm refuses to assemble although they decode: they are exported
+    as DCD. Found by assembling random decodable words with armasm (tests/test_disasm_armasm.py)."""
+    rn, rd, rs, rm = (w >> 16) & 15, (w >> 12) & 15, (w >> 8) & 15, w & 15
+    group = (w >> 26) & 3
+    if (w & 0x0FC000F0) == 0x00000090:                    # MUL / MLA (Rd is bits 19-16)
+        return rn == rm
+    if group == 0:                                        # data processing
+        return not w & (1 << 25) and bool(w & 0x10) and 15 in (rn, rs, rm)
+    if group == 1:                                        # LDR / STR
+        reg, pre, byte, wbit, load = (w >> 25) & 1, (w >> 24) & 1, (w >> 22) & 1, (w >> 21) & 1, (w >> 20) & 1
+        writeback = wbit or not pre
+        if not reg and not w & 0xFFF and (not (w >> 23) & 1 or (pre and wbit)):
+            return True               # "#-0" and "[rn]!" assemble, but to a different encoding
+        return bool((writeback and rn == 15) or
+                    (load and writeback and rd == rn) or
+                    (reg and (rm == 15 or (not pre and rm == rn))) or
+                    (rd == 15 and rn == 15 and not reg and w & 3) or
+                    (rd == 15 and (byte or (not pre and wbit))))
+    if (w & 0x0E000000) == 0x08000000:                    # LDM ^ without pc: armasm then rejects the
+        return bool(w & (1 << 22) and w & (1 << 20) and not w & 0x8000)    # next use of r8-r14
+    return False
+
+
+def _reserved_symbols() -> set[str]:
+    names = {f"{p}{i}" for p, n in (("r", 16), ("a", 5), ("v", 9), ("f", 8), ("p", 16), ("c", 16))
+             for i in range(n)}
+    return names | {"sb", "sl", "fp", "ip", "sp", "lr", "pc", "cpsr", "spsr", "psr", "fpsr", "fpcr"}
+
+
+_RESERVED = _reserved_symbols()
+
+
+def _export_labels(labels: dict[int, str]) -> dict[int, str]:
+    """Label names armasm accepts, one definition each: a symbol called `sb` or `sp` is a register
+    name to the assembler, and two addresses may carry the same name."""
+    out: dict[int, str] = {}
+    used: set[str] = set()
+    for addr, name in sorted(labels.items()):
+        if not LABEL_RE.fullmatch(name) or name.lower() in _RESERVED or name.upper() in ("DCD", "DCB", "AREA", "END"):
+            name = "sym_" + re.sub(r"[^A-Za-z0-9_]", "_", name)[:48]
+        if name in used:
+            name = f"{name}_{addr:08X}"
+        used.add(name)
+        out[addr] = name
+    return out
+
+
+def _fit(line: str, comment: str | None) -> str:
+    """Append a comment without letting it break the line (newlines) or exceed armasm's limit."""
+    if not comment:
+        return line
+    clean = "".join(c if " " <= c <= "~" else " " for c in comment)
+    return f"{line}    ; {clean}"[:ARMASM_MAX_LINE]
+
+
+def _dcb_lines(d: bytes, step: int = 32) -> list[str]:
+    """DCB directives short enough for armasm (consecutive DCB lines are contiguous)."""
+    return ["        " + _dcb_text(d[i:i + step]) for i in range(0, len(d), step)]
+
 def export_armasm(an: Analysis, name: str | None = None) -> str:
     """Assemble-able armasm source for the whole image (byte-identical by construction)."""
     img = an.img
@@ -515,6 +579,7 @@ def export_armasm(an: Analysis, name: str | None = None) -> str:
         if t is not None and ins.target_kind in ("branch", "call", "literal") and img.contains(t) \
                 and t & 3 == 0 and t not in labels:
             labels[t] = f"L_{t:08X}"
+    labels = _export_labels(labels)
     comments = {int(k, 16): v for k, v in an.annot.get("comments", {}).items()}
     a = img.base
     resolve = {v: k for k, v in labels.items()}.get
@@ -529,7 +594,7 @@ def export_armasm(an: Analysis, name: str | None = None) -> str:
             txt = None
             try:
                 cand = ins.text(labeler)
-                if ins.kind != "undef" and ins.cond != "NV" and \
+                if ins.kind != "undef" and ins.cond != "NV" and not armasm_rejects(w) and \
                         encode(cand, a, resolve) == w:
                     txt = cand
             except EncodeError:
@@ -537,7 +602,7 @@ def export_armasm(an: Analysis, name: str | None = None) -> str:
             if txt is None:
                 txt = f"DCD 0x{w:08X}"
                 cm = (cm + "; " if cm else "") + f"{ins.mnem}" if ins.kind != "undef" else cm
-            lines.append(f"        {txt}" + (f"    ; {cm}" if cm else ""))
+            lines.append(_fit(f"        {txt}", cm))
             a += 4
             continue
         n = 0
@@ -546,17 +611,16 @@ def export_armasm(an: Analysis, name: str | None = None) -> str:
             if n and any((a + k) in labels for k in range(4, n, 4)):
                 n = 0
         if n:
-            lines.append("        " + _dcb_text(img.data[a - img.base:a - img.base + n]))
+            lines.extend(_dcb_lines(img.data[a - img.base:a - img.base + n]))
             a += n
             continue
         nm = labels.get(w) if (w in labels and w != a) else None
-        lines.append(f"        DCD     0x{w:08X}" + (f"    ; = {nm}" if nm else "") +
-                     (f"    ; {cm}" if cm else ""))
+        lines.append(_fit(f"        DCD     0x{w:08X}" + (f"    ; = {nm}" if nm else ""), cm))
         a += 4
     tail = img.data[(img.end - img.base) & ~3:]
     if len(img.data) % 4:
         tail = img.data[len(img.data) & ~3:]
-        lines.append("        " + _dcb_text(tail))
+        lines.extend(_dcb_lines(tail))
     lines.append("        END")
     return "\n".join(lines) + "\n"
 
@@ -752,6 +816,8 @@ def api_annotate(project: str, addr=None, label=None, comment=None, region=None,
     if comment is not None:
         kw["comment"] = (_addr(addr), comment or None)
     if region is not None:
+        if not isinstance(region, dict):
+            raise DisasmError("region must be an object with start, end and type")
         kw["region"] = {"start": _addr(region.get("start")), "end": _addr(region.get("end")),
                         "type": region.get("type")}
     if remove_region is not None:

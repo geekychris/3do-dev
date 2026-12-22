@@ -49,6 +49,9 @@ class FakeCPU:
     def wp_add(self, a, n, k):
         self.wps.append((a, n, k))
 
+    def wp_clear(self):
+        self.wps.clear()
+
     def wp_remove(self, a, n, k):
         self.wps.remove((a, n, k))
 

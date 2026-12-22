@@ -312,7 +312,8 @@ def cmd_devbench(a):
 def cmd_walkthrough(a):
     from . import walkthrough
     argv = list(a.game or []) + (["--check"] if a.check else []) + \
-           (["--headless"] if a.headless else []) + (["--index"] if a.index else [])
+           (["--headless"] if a.headless else []) + (["--index"] if a.index else []) + \
+           (["--record"] if a.record else [])
     return walkthrough.main(argv)
 
 
@@ -422,6 +423,7 @@ def main(argv=None):
     s.add_argument("--check", action="store_true")
     s.add_argument("--headless", action="store_true")
     s.add_argument("--index", action="store_true", help="regenerate docs/WALKTHROUGHS.md")
+    s.add_argument("--record", action="store_true", help="re-record GAME from its record script or test.py")
     s.set_defaults(fn=cmd_walkthrough)
 
     s = sub.add_parser("mcp", help="run the MCP server on stdio")

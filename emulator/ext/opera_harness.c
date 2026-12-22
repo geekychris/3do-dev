@@ -2,6 +2,7 @@
   tdo harness extension for opera-libretro. See opera_harness.h.
 */
 #include "opera_harness.h"
+#include "opera_madam.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -56,6 +57,10 @@ static uint32_t s_watch_addr;
 static int      s_watch_type;
 static uint32_t s_fetch_pc;
 static uint32_t s_stop[4];
+static int      s_counting;
+static int      s_stop_armed;
+static uint64_t s_insns;
+static uint64_t s_stop_insn;
 
 /* ---- profiler ---- */
 #define PROF_RING 65536
@@ -353,6 +358,12 @@ tdo_harness_before_exec(uint32_t pc_)
   if(s_halted)
     return 1;
 
+  if(s_stop_armed && s_insns >= s_stop_insn)
+    {
+      s_stop_armed = 0;
+      s_step = 0;
+      return stop(TDO_STOP_STEP, pc_);
+    }
   if(s_step == 1)
     {
       s_step = 2;          /* let exactly this instruction run */
@@ -410,6 +421,8 @@ tdo_harness_before_exec(uint32_t pc_)
         record_tracepoint(i, pc_);
         break;
       }
+  if(s_counting)
+    s_insns++;
   return 0;
 }
 
@@ -444,7 +457,8 @@ update_hooks(void)
 {
   g_tdo_watch_active = (s_wp_n > 0);
   g_tdo_exec_hooks = (s_halted || s_halt_req || s_step || s_watch_hit ||
-                      s_bp_n > 0 || s_tp_n > 0 || s_prof_interval > 0);
+                      s_bp_n > 0 || s_tp_n > 0 || s_prof_interval > 0 ||
+                      s_counting || s_stop_armed);
 }
 
 void
@@ -651,4 +665,57 @@ tdo_mem_write(uint32_t       addr_,
     if(!opera_arm_harness_poke8(addr_ + i, in_[i]))
       break;
   return i;
+}
+
+/* ---- hardware inspectors and state loading (v4) ---- */
+int
+tdo_hw_peek(uint32_t  addr_,
+            uint32_t *out_)
+{
+  uint32_t off = (addr_ & 0xFFFF);
+
+  if(off & 3)
+    return 0;
+  /* raw register arrays: the peek functions of the core advance the PRNG
+     and pop FIFOs for some offsets */
+  if(((addr_ & 0xFFFF0000) == 0x03300000) && (off < 0x800))
+    *out_ = opera_madam_registers()[off];
+  else if((addr_ & 0xFFFF0000) == 0x03400000)
+    *out_ = opera_clio_harness_reg(off);
+  else
+    return 0;
+  return 1;
+}
+
+void
+tdo_hw_vdl(uint32_t *out_)
+{
+  opera_vdlp_harness_state(out_);
+}
+
+void
+tdo_state_loaded(void)
+{
+  opera_3do_harness_drop_midframe();
+  s_halted = s_halt_req = s_step = s_watch_hit = s_skip_valid = 0;
+  update_hooks();
+}
+
+void
+tdo_insn_enable(int enable_)
+{
+  s_counting = !!enable_;
+  s_stop_armed = 0;
+  update_hooks();
+}
+
+uint64_t tdo_insn_count(void)          { return s_insns; }
+void     tdo_insn_set(uint64_t n_)     { s_insns = n_; }
+
+void
+tdo_insn_stop_at(uint64_t n_)
+{
+  s_stop_insn = n_;
+  s_stop_armed = 1;
+  update_hooks();
 }

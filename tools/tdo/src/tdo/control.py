@@ -60,10 +60,9 @@ def _h(v: int) -> str:
     return f"0x{v:08x}"
 
 
-# commands that change guest state from the host: rewind history is dropped when they run
-MUTATING_COMMANDS = frozenset({
-    "press", "input", "sequence", "write_mem", "write_u32", "set_reg", "load_state", "reset", "reboot",
-    "restart", "hold", "release", "mouse", "lightgun", "analog"})
+# input the rewind recorder does not capture (it records joypad buttons per frame), so these drop its
+# history; memory/register writes, state loads and resets do so through Emulator.mutate_hook
+UNRECORDED_INPUT = frozenset({"set_device", "analog", "mouse", "lightgun"})
 
 
 class Controller:
@@ -77,6 +76,13 @@ class Controller:
         self._di_error = None
         self._rw = None
 
+    def forget_program(self):
+        """After a reboot: conditions, watches and DWARF belong to the old program."""
+        if self._dbg:
+            self._dbg.conds.clear()
+            self._dbg.watches.clear()
+        self._di = self._di_error = None
+
     @property
     def emu(self):
         return self.s.emu
@@ -85,8 +91,8 @@ class Controller:
         fn = getattr(self, f"cmd_{cmd}", None)
         if fn is None:
             raise ValueError(f"unknown command {cmd!r}; try 'help'")
-        if self._rw is not None and cmd in MUTATING_COMMANDS:
-            self._rw.invalidate()      # a host change makes old snapshots replay differently
+        if self._rw is not None and cmd in UNRECORDED_INPUT:
+            self._rw.invalidate()      # a replay without this input would diverge
         return fn(**(args or {}))
 
     @classmethod
@@ -556,7 +562,7 @@ class Controller:
     def cmd_watch(self, addr, length: int = 4, kind: str = "write"):
         """Data watchpoint (kind: write/read/access) on ADDR..ADDR+LENGTH; halts after the access. CPU accesses only."""
         a = self._sym(addr)
-        self.emu.wp_add(a, int(length), kind)
+        self._debugger().add_watch(a, int(length), kind)          # also drops an old value filter
         self.s.watchpoints.add((a, int(length), kind))
         return {"watchpoints": [{"addr": _h(x), "len": l, "kind": k} for x, l, k in self.s.watchpoints]}
 
@@ -565,9 +571,10 @@ class Controller:
         if addr is None:
             self.emu.wp_clear()
             self.s.watchpoints.clear()
+            self._debugger().watches.clear()
         else:
             a = self._sym(addr)
-            self.emu.wp_remove(a, int(length), kind)
+            self._debugger().remove_watch(a, int(length), kind)
             self.s.watchpoints.discard((a, int(length), kind))
         return {"watchpoints": len(self.s.watchpoints)}
 
@@ -597,7 +604,12 @@ class Controller:
         e = self.emu
         a = e.regs()["pc"] if addr == "pc" else self._sym(addr)
         img = disasm.load_live(e.read_mem, int(base), int(size))
-        an = disasm.Analysis(img, set())
+        # roots for the code/data split: the program's symbols, plus pc and lr (known to be code)
+        sy, load = self.s.symbols, self.s.load_base()
+        if sy and load is not None:
+            img.symbols = {n: load + off for n, off in sy.by_name.items() if "$" not in n}
+        regs = e.regs()
+        an = disasm.Analysis(img, {regs["pc"], regs["lr"]})
         return {"lines": an.lines(a, int(count)), "stats": an.stats()}
 
     def cmd_coverage(self, action: str = "status", frames: int = 300, interval: int = 200,
@@ -643,6 +655,7 @@ class Controller:
                     return None
             self._dbg = Debugger(self.emu, symbol=symbol, line_of=self._line_of, in_code=self._in_code)
             self._dbg.user_bps = self.s.breakpoints       # one shared set with break/delete
+            self.emu.stop_filter = self._dbg.wants_stop   # conditions apply however the CPU is run
         return self._dbg
 
     def _debuginfo(self):
@@ -797,14 +810,23 @@ class Controller:
                     for n in range(lo, hi + 1)]}
 
     def cmd_hw_inspect(self, chip: str = "clio"):
-        """Decode hardware registers: chip = madam | clio | timers | irq (raw words + set bits)."""
+        """Decode hardware registers: chip = madam | clio | timers | irq | vdl (raw words + set bits)."""
         from . import hwinspect
         e = self.emu
         peek = getattr(e, "hw_peek", None)
-        src = "hw_peek" if peek else "read_mem"
-        if not peek:
-            peek = lambda a: int.from_bytes(e.read_mem(a, 4).ljust(4, b"\0")[:4], "big")   # noqa: E731
-        return dict(hwinspect.inspect(chip, peek), source=src)
+        if peek is None or peek(hwinspect.CLIO) is None:
+            return {"chip": chip, "available": False,
+                    "error": "this emulator core cannot read hardware registers "
+                             "(rebuild: ./scripts/build-emulator.sh)"}
+        if chip.lower() == "vdl":
+            ptrs = e.hw_vdl()
+            read = lambda a: int.from_bytes(e.read_mem(a, 4), "big")          # noqa: E731
+            out = {"chip": "vdl", **{k: _h(v) for k, v in ptrs.items()}}
+            out["entries"] = [dict(x, **{k: _h(x[k]) for k in ("addr", "control", "next")},
+                                   **{k: None if x[k] is None else _h(x[k]) for k in ("frame", "prev")})
+                              for x in hwinspect.decode_vdl(read, ptrs["head"])]
+            return dict(out, available=True)
+        return dict(hwinspect.inspect(chip, peek), available=True)
 
     # ---- reverse stepping
     def _rewinder(self):
@@ -814,32 +836,53 @@ class Controller:
         return self._rw
 
     def cmd_rewind_enable(self, every: int = 5, max_mb: float = 128, enable: bool = True):
-        """Start (or stop) recording snapshots every EVERY frames; run with rewind_run so they are taken."""
+        """Start (or stop) recording snapshots every EVERY frames, however the emulator is advanced."""
         from .rewind import Rewinder
+        if self._rw:
+            self._rw.disable()
         if not enable:
-            if self._rw:
-                self._rw.disable()
             return {"enabled": False}
         self._rw = Rewinder(self.emu, every=int(every), max_mb=float(max_mb))
-        self._rw.enable(self.emu.frame_count)
+        self._rw.enable()
         return self._rw.status()
 
     def cmd_rewind_run(self, frames: int = 60):
-        """Advance FRAMES frames while recording rewind snapshots (use instead of continue/step when rewinding)."""
+        """Resume and advance FRAMES frames (stops early at a breakpoint). Recording needs rewind_enable."""
+        from .rewind import RewindError
         rw = self._rewinder()
+        if not rw.enabled:
+            raise RewindError("rewind is not enabled")
         self.s.apply_input()
-        rw.run(int(frames))
+        if self.emu.halted:
+            self.emu.cont()
+        self.emu.step(int(frames))
         return rw.status()
 
     def cmd_rewind(self, unit: str = "frame", count: int = 1):
-        """Go back COUNT frames (or instructions, if the core has an instruction counter)."""
-        rw = self._rewinder()
-        if unit == "frame":
-            rw.reverse_frames(int(count))
-            return dict(rw.status(), halted=bool(self.emu.halted))
-        if unit == "insn":
-            return rw.reverse_insns(int(count))
-        raise ValueError("unit must be frame or insn")
+        """Go back COUNT frames or instructions (unit: frame | insn) and stay halted there."""
+        if unit not in ("frame", "insn"):
+            raise ValueError("unit must be frame or insn")
+        rw, e = self._rewinder(), self.emu
+        log = getattr(e, "debug_log", [])
+        printed = len(log)
+        # the replay must not stop at the user's breakpoints
+        e.bp_clear()
+        e.wp_clear()
+        try:
+            if unit == "frame":
+                rw.reverse_frames(int(count))
+                e.halt()
+                self.s.settle_halt()
+            else:
+                rw.reverse_insns(int(count))
+        finally:
+            del log[printed:]                       # the replay printed its lines a second time
+            for a in self.s.breakpoints:
+                e.bp_add(a)
+            for a, n, k in self.s.watchpoints:
+                e.wp_add(a, n, k)
+            self.s.apply_input()
+        return dict(rw.status(), halted=bool(e.halted))
 
     def cmd_rewind_status(self):
         """Rewind recorder state: snapshots, memory use, whether instruction reverse is available."""

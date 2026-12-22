@@ -591,25 +591,25 @@ def emu_debug_state(stack_words: int = 16) -> str:
 
 @server.tool()
 def emu_hw_inspect(chip: str = "clio") -> str:
-    """Decode hardware registers: chip = madam | clio | timers | irq."""
+    """Decode hardware registers: chip = madam | clio | timers | irq | vdl."""
     return _j(_call("hw_inspect", chip=chip))
 
 
 @server.tool()
 def emu_rewind_enable(every: int = 5, max_mb: float = 128, enable: bool = True) -> str:
-    """Record deterministic snapshots every N frames so you can step backwards. Run with emu_rewind_run."""
+    """Record deterministic snapshots every N frames, however the emulator is advanced, so you can step backwards."""
     return _j(_call("rewind_enable", every=every, max_mb=max_mb, enable=enable))
 
 
 @server.tool()
 def emu_rewind_run(frames: int = 60) -> str:
-    """Advance frames while recording rewind snapshots."""
+    """Resume and advance N frames (stops at breakpoints). Needs emu_rewind_enable."""
     return _j(_call("rewind_run", frames=frames))
 
 
 @server.tool()
 def emu_rewind(unit: str = "frame", count: int = 1) -> str:
-    """Reverse-step: go back count frames (unit='frame') or instructions (unit='insn', needs a rebuilt core)."""
+    """Reverse-step: go back count frames (unit='frame') or instructions (unit='insn'), and stay halted there."""
     return _j(_call("rewind", unit=unit, count=count))
 
 

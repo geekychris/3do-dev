@@ -104,6 +104,22 @@ class AnalysisTest(unittest.TestCase):
         txt = export_armasm(an)
         self.assertEqual(assemble_export(txt, 0), data)
 
+    def test_export_avoids_what_armasm_refuses(self):
+        """One case per armasm failure; tests/test_disasm_armasm.py runs the real assembler."""
+        ws = [0x00000790, 0x0000FF5C, 0xE51F4000, 0xE79F000F, 0xE8D00007]   # MULEQ r0,r0,r7; Rs=pc; ...
+        data = words(*ws) + b"A" * 400 + b"\0" * 4
+        img = Image("a", 0, data, symbols={"sb": 0, "sp": 4})
+        an = Analysis(img, annot={"labels": {}, "comments": {"0x00000000": "x" * 400 + "\nEND"},
+                                  "regions": [{"start": 0, "end": 20, "type": "code"}]})
+        txt = export_armasm(an)
+        lines = txt.splitlines()
+        self.assertLessEqual(max(map(len, lines)), disasm.ARMASM_MAX_LINE)
+        self.assertEqual([x for x in lines if x in ("sb", "sp", "END")], [])
+        self.assertIn("sym_sb", lines)
+        for w in ws:
+            self.assertIn(f"DCD 0x{w:08X}", txt)
+        self.assertEqual(assemble_export(txt, 0), data)
+
     def test_swi_comment(self):
         img = Image("s", 0, words(0xEF010000, 0xE1A0F00E), entry=0)
         an = Analysis(img)

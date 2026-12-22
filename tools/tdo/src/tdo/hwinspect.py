@@ -1,22 +1,23 @@
 """Hardware inspectors: MADAM, CLIO, timers, IRQ words, VDL/display pointers.
 
-Register values come from ``peek(addr) -> int`` (the harness' side-effect-free ``tdo_hw_peek`` when
-the core has it, else ``read_mem``, which may not reach the chip registers: ``source`` says which).
-Register names/offsets follow the Opera core (madam.c / clio.c) and are decoded as raw words with
-set-bit lists; only the fields listed in the tables are named. Missing hardware reads come back as
-``None`` rather than being invented.
+Register values come from ``peek(addr) -> int``: the harness' side-effect-free ``tdo_hw_peek``
+(``read_mem`` does not reach the chip registers, so without the peek the inspector reports
+"unavailable"). Register names/offsets follow the Opera core (madam.c / clio.c) and are decoded as
+raw words with set-bit lists. A read that fails comes back as ``None`` rather than being invented.
 """
 from __future__ import annotations
 
 MADAM = 0x03300000
 CLIO = 0x03400000
 
-MADAM_REGS = {0x000: "revision", 0x004: "msysbits", 0x008: "mctl", 0x00C: "sltime",
-              0x010: "abortbits", 0x014: "privbits", 0x018: "statbits", 0x020: "diag"}
+# only registers the Opera core models, by the offsets it uses (opera_madam.c, opera_clio.c)
+MADAM_REGS = {0x000: "revision", 0x004: "msysbits", 0x008: "mctl", 0x028: "statbits",
+              0x110: "cecontrol", 0x130: "regctl0", 0x134: "regctl1", 0x138: "regctl2",
+              0x13C: "regctl3", 0x5A0: "current_ccb", 0x5A4: "next_ccb"}
 CLIO_REGS = {0x000: "revision", 0x004: "csysbits", 0x008: "vint0", 0x00C: "vint1",
              0x028: "cstatbits", 0x02C: "wdog", 0x030: "hcnt", 0x034: "vcnt", 0x038: "seed",
-             0x03C: "random", 0x040: "irq0_pending", 0x044: "irq0_mask",
-             0x060: "irq1_pending", 0x064: "irq1_mask", 0x084: "hdelay"}
+             0x03C: "random", 0x040: "irq0_pending", 0x048: "irq0_mask",
+             0x060: "irq1_pending", 0x068: "irq1_mask", 0x084: "adbio", 0x220: "timer_slack"}
 TIMER_BASE, TIMER_COUNT = 0x100, 16        # pairs of (count, reload) words, 8 bytes apart
 
 
@@ -64,13 +65,19 @@ def inspect(chip: str, peek) -> dict:
 
 
 def decode_vdl(read_u32, addr: int, max_entries: int = 64) -> list[dict]:
-    """Walk a VDL control-word chain in DRAM (control word, current fb, previous fb, next vdl)."""
+    """Walk a VDL chain the way Opera's VDLP does: control word, current fb, previous fb, next. The
+    frame words count only when the control word says so (bits 16/15); bit 18 makes next relative."""
     out = []
     seen = set()
-    while addr and addr not in seen and len(out) < max_entries:
+    while 0 < addr < 0x300000 and addr not in seen and len(out) < max_entries:
         seen.add(addr)
         ctl, cur, prev, nxt = (read_u32(addr + 4 * i) for i in range(4))
-        out.append({"addr": addr, "control": ctl, "frame": cur, "prev": prev, "next": nxt,
-                    "lines": ctl & 0x1FF})
+        if not ctl:
+            break
+        if ctl & (1 << 18):
+            nxt = (addr + 16 + nxt) & 0xFFFFFFFF
+        out.append({"addr": addr, "control": ctl, "frame": cur if ctl & (1 << 16) else None,
+                    "prev": prev if ctl & (1 << 15) else None, "next": nxt, "lines": ctl & 0x1FF,
+                    "dma": bool(ctl & (1 << 21))})
         addr = nxt
     return out

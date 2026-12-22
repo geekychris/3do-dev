@@ -44,7 +44,7 @@ Disassembler (static, no session needed): `disasm_range(project, addr)`, `disasm
 web page `/disasm`. See docs/DISASSEMBLER.md.
 Source-level debugger (`/debug` page, docs/DEBUGGER.md): `emu_step_over`, `emu_step_out`, `emu_step_line`,
 `emu_run_to`, `emu_break_line`, `emu_break_if`, `emu_watch_ex`, `emu_watch_expr`, `emu_debug_state`,
-`emu_hw_inspect`, `emu_rewind_enable`/`emu_rewind_run`/`emu_rewind` (frame reverse); test program `projects/dbtest`.
+`emu_hw_inspect`, `emu_rewind_enable`/`emu_rewind` (reverse by frame or instruction); test program `projects/dbtest`.
 Walkthroughs: `walkthrough_list`, `walkthrough_play(game, check=)`, `./3do walkthrough <game> [--check]`
 (docs/WALKTHROUGHS.md is generated: `./3do walkthrough --index`).
 Details: docs/emulator-harness.md.

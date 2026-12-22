@@ -262,6 +262,14 @@ class RecordFlowTest(unittest.TestCase):
         ck.assert_called_once_with("g")
         self.assertEqual(wt.main(["record"]), 2)
 
+    def test_tdo_cli_forwards_record(self):
+        from tdo import cli
+        with mock.patch.object(wt, "main", return_value=0) as main, mock.patch("sys.argv", ["tdo", "walkthrough", "g", "--record"]):
+            with self.assertRaises(SystemExit) as ex:
+                cli.main()
+        self.assertEqual(ex.exception.code, 0)
+        main.assert_called_once_with(["g", "--record"])
+
     def test_hello_record_script_uses_recorder(self):
         import importlib.util
         spec = importlib.util.spec_from_file_location(

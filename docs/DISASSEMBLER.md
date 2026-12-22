@@ -9,7 +9,7 @@ Adapted from the c64_dev disassembler; ARM60 (ARMv3, 32-bit ARM state, big-endia
 |---|---|
 | project | `projects/<p>/build/disc/LaunchMe` (AIF, address 0 = load base) plus `build/<p>.sym` |
 | file | `file=<repo path>&load=0x...` (AIF, binary or RAM dump; repo-relative path: no absolute, `..` or hidden parts; 8 MiB max) |
-| live | session command `disasm_range` reads guest DRAM (2 MiB) from a running session |
+| live | session command `disasm_range` reads guest DRAM (2 MiB) from a running session; the program's symbols, pc and lr are the roots (the debugger page's pc panel instead decodes linearly, `disasm`) |
 
 ## Code / data split
 
@@ -48,8 +48,11 @@ are not re-anchored after a rebuild). Labels match `[A-Za-z_][A-Za-z0-9_]*` and 
 source (`AREA`, labels at column 0, `DCD`, `DCB`). `tdo.armdec.encode` is the exact inverse of the
 decoder; an instruction is written as text **only if re-encoding gives the same word**, otherwise as
 `DCD 0x........` with the mnemonic in a comment (coprocessor words, odd encodings, non-canonical
-immediates, branches leaving the image). So the export always reassembles byte-identically;
-`assemble_export()` re-assembles it on the host and the response carries `roundtrip_ok`.
+immediates, branches leaving the image). Encodings the kit's `armasm` refuses (unpredictable register
+combinations, `#-0` offsets) are `DCD` too, register-named symbols such as `sb` become `sym_sb`, and long
+strings are split over several `DCB` lines. `roundtrip_ok` in the response is a check by
+`assemble_export()`, the kit's own host re-assembler; the check with the real `armasm` + `armlink` is
+`tools/tdo/tests/test_disasm_armasm.py` (run by `./3do selftest`; it covers every built project).
 
 Tests: `tools/tdo/tests/unit/test_armdec.py`, `test_disasm*.py` (host, run in Jenkins).
 

@@ -64,6 +64,8 @@ class ApiTest(unittest.TestCase):
             disasm.api_range(project="nope")
         with self.assertRaises(disasm.DisasmError):
             disasm.api_range()
+        with self.assertRaises(disasm.DisasmError):       # was an AttributeError -> HTTP 500
+            disasm.api_annotate("demo", region="x")
 
 
 if __name__ == "__main__":
