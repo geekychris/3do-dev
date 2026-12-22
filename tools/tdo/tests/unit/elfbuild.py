@@ -41,16 +41,20 @@ def line_section(addr=0x1000, files=("main.c",)):
 
 
 def info_sections(stmt_form=0x06, funcs=(("main", 0x1000, 0x1008), ("fact", 0x1008, 0x1014)),
-                  gvars=(("counter", 0x20000),)):
+                  gvars=(("counter", 0x20000),), indirect_type=False):
+    """indirect_type: subprograms carry DW_AT_type as DW_FORM_indirect (-> ref4), as Norcroft emits."""
     abbrev = (uleb(1) + uleb(0x11) + b"\x01" +
               uleb(0x03) + uleb(0x08) + uleb(0x1B) + uleb(0x08) + uleb(0x10) + uleb(stmt_form) + b"\0\0" +
               uleb(2) + uleb(0x2E) + b"\x00" + uleb(0x03) + uleb(0x08) + uleb(0x11) + uleb(0x01) +
-              uleb(0x12) + uleb(0x01) + b"\0\0" +
+              uleb(0x12) + uleb(0x01) +
+              (uleb(0x49) + uleb(0x16) if indirect_type else b"") + b"\0\0" +
               uleb(3) + uleb(0x34) + b"\x00" + uleb(0x03) + uleb(0x08) + uleb(0x02) + uleb(0x0A) + b"\0\0" +
               b"\0")
     dies = uleb(1) + b"main.c\0" + b"/proj\0" + struct.pack(">I", 0)
     for n, lo, hi in funcs:
         dies += uleb(2) + n.encode() + b"\0" + struct.pack(">II", lo, hi)
+        if indirect_type:
+            dies += uleb(0x13) + struct.pack(">I", 0)      # real form (ref4), then the value
     for n, a in gvars:
         dies += uleb(3) + n.encode() + b"\0" + b"\x05\x03" + struct.pack(">I", a)
     dies += b"\0"
@@ -84,24 +88,6 @@ def build_elf(sections: dict[str, bytes]) -> bytes:
     return bytes(data)
 
 
-def symtab_sections(symbols):
-    """.symtab/.strtab (big-endian) defining FUNC symbols name -> value."""
-    names, ent = b"\0", b"\0" * 16
-    for n, v in symbols.items():
-        ent += struct.pack(">IIIBBH", len(names), v, 0, 0x12, 0, 1)
-        names += n.encode() + b"\0"
-    return {".symtab": ent, ".strtab": names}
-
-
 def sample_elf(stmt_form=0x06):
     ab, info = info_sections(stmt_form)
     return build_elf({".debug_abbrev": ab, ".debug_info": info, ".debug_line": line_section()})
-
-
-def unrelocated_elf(base=0x49c):
-    """Debug sections as armlink may leave them: function low_pc and line rows relative to the
-    object (start at 0) while .symtab holds the linked addresses (base + offset)."""
-    ab, info = info_sections(funcs=(("main", 0, 8), ("fact", 8, 0x14)))
-    secs = {".debug_abbrev": ab, ".debug_info": info, ".debug_line": line_section(addr=0)}
-    secs.update(symtab_sections({"main": base, "fact": base + 8}))
-    return build_elf(secs)

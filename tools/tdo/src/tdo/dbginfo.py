@@ -15,9 +15,6 @@ class DebugInfo:
         if ".debug_info" not in s or ".debug_abbrev" not in s:
             raise dw.DwarfError("no DWARF in this ELF (build with the debug flags)")
         self.units = dw.parse_info(s[".debug_info"], s[".debug_abbrev"], s.get(".debug_str", b""), elf.big)
-        self.symbols = elf.symbols
-        self.rebased: dict[str, int] = {}      # unit name -> shift applied (diagnostics)
-        self._rebase_funcs()
         self.funcs = sorted((f for u in self.units for f in u.funcs), key=lambda f: f.low)
         self.globals = {v.name: v for u in self.units for v in u.vars}
         self.roots = [Path(r).resolve() for r in (roots or [])]
@@ -33,11 +30,7 @@ class DebugInfo:
                 except dw.DwarfError as ex:          # keep other units' lines
                     self.errors.append(f"{u.name}: {ex}")
                     continue
-                shift = self._row_shift(u, t.rows)
-                if shift:
-                    self.rebased[u.name] = self.rebased.get(u.name, 0) or shift
                 for row in t.rows:
-                    row.addr += shift
                     f = t.files[row.file] if row.file < len(t.files) else u.name
                     if not os.path.isabs(f) and not f.startswith(u.comp_dir) and u.comp_dir and "/" not in f:
                         f = f
@@ -48,32 +41,6 @@ class DebugInfo:
         self._addrs = [r[0] for r in self._rows]
         self._faddrs = [f.low for f in self.funcs]
 
-    def _rebase_funcs(self) -> None:
-        """If a unit's function addresses disagree with the linked symbol table (armlink left
-        them object-relative), shift the unit by the one offset that makes them agree."""
-        for u in self.units:
-            deltas = [self.symbols[f.name] - f.low for f in u.funcs if f.name in self.symbols]
-            if not deltas:
-                continue
-            d = max(set(deltas), key=deltas.count)
-            if d == 0 or deltas.count(d) * 2 <= len(deltas):
-                continue
-            for f in u.funcs:
-                f.low += d
-                f.high += d
-            self.rebased[u.name] = d
-
-    @staticmethod
-    def _row_shift(u, rows) -> int:
-        """Line rows that do not overlap their unit's functions are object-relative: move them."""
-        real = [r.addr for r in rows if not r.end_seq]
-        if not real or not u.funcs:
-            return 0
-        lo, hi = min(f.low for f in u.funcs), max(f.high for f in u.funcs)
-        if hi <= lo or any(lo <= a < hi for a in real):
-            return 0
-        return lo - min(real)
-
     @classmethod
     def from_file(cls, path, roots=None):
         return cls(Path(path).read_bytes(), roots)
@@ -83,25 +50,9 @@ class DebugInfo:
         if i < 0:
             return None
         addr, f, line, end = self._rows[i]
-        if not end:
-            return f, line
-        # an end_sequence row at/below pc: inside a known function fall back to the
-        # nearest preceding real row of that function (e.g. entry pc shadowed by a
-        # neighbouring sequence's end marker)
-        fn = self.function_at(pc)
-        if fn is None:
+        if end:
             return None
-        j = i
-        while j >= 0 and self._rows[j][0] >= fn.low:
-            if not self._rows[j][3] and self._rows[j][0] <= pc:
-                return self._rows[j][1], self._rows[j][2]
-            j -= 1
-        for k in range(i, len(self._rows)):          # first row at the function entry
-            if self._rows[k][0] > pc:
-                break
-            if self._rows[k][0] >= fn.low and not self._rows[k][3]:
-                return self._rows[k][1], self._rows[k][2]
-        return None
+        return f, line
 
     def addrs_for_line(self, file: str, line: int) -> list[int]:
         hits = []

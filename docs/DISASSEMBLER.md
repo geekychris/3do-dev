@@ -8,7 +8,7 @@ Adapted from the c64_dev disassembler; ARM60 (ARMv3, 32-bit ARM state, big-endia
 | source | how |
 |---|---|
 | project | `projects/<p>/build/disc/LaunchMe` (AIF, address 0 = load base) plus `build/<p>.sym` |
-| file | `file=<repo path>&load=0x...` (AIF, binary or RAM dump; inside the repo only, 8 MiB max) |
+| file | `file=<repo path>&load=0x...` (AIF, binary or RAM dump; repo-relative path: no absolute, `..` or hidden parts; 8 MiB max) |
 | live | session command `disasm_range` reads guest DRAM (2 MiB) from a running session |
 
 ## Code / data split

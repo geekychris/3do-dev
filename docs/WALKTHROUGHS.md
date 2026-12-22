@@ -15,7 +15,7 @@ screenshots to `screenshots/` and writes `walkthrough.inputs` and a `WALKTHROUGH
 Then commit those files. Until a walkthrough is committed, the replay test and the meta test **skip**
 with a reason (set `TDO_REQUIRE_WALKTHROUGHS=1` to make that a failure).
 
-Status: none recorded yet; hello is the first to record (`./3do walkthrough record hello`).
+Status: 1 recorded.
 
 | Game | Walkthrough | Replay steps | End frame |
 |---|---|---|---|
@@ -57,3 +57,4 @@ Status: none recorded yet; hello is the first to record (`./3do walkthrough reco
 | scairy_fun | tracked in RETROKIT-25 | 0 | - |
 | terra_strike | tracked in RETROKIT-25 | 0 | - |
 | ace_pilot2 | tracked in RETROKIT-25 | 0 | - |
+| hello | [WALKTHROUGH.md](../projects/hello/WALKTHROUGH.md) | 1 | 347 |

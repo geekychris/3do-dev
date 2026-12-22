@@ -769,7 +769,7 @@ class Controller:
             f = di.function_at(pc - base) if base is not None else None
             out.update(units=len(di.units), funcs=len(di.funcs), rows=len(di._rows),
                        func_at_pc=f.name if f else None,
-                       pc_line=self._line_of(pc), rebased=di.rebased)
+                       pc_line=self._line_of(pc))
         return out
 
     def cmd_source_view(self, file: str = "", line: int = 0, context: int = 12, pc=None):
@@ -777,6 +777,8 @@ class Controller:
         di = self._debuginfo()
         if di is None:
             raise RuntimeError("no DWARF line info for this program")
+        if pc is None and not file:
+            pc = self.emu.regs()["pc"]
         if pc is not None:
             ln = self._line_of(self._sym(pc))
             if ln is None:

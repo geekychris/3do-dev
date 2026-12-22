@@ -149,6 +149,7 @@ class ReplayTestScriptStrictTest(unittest.TestCase):
         (self.m.ROOT / "projects" / "g").mkdir(parents=True)
         self.env = mock.patch.dict(os.environ, {"TDO_REQUIRE_BUILT": "1"})
         self.env.start()
+        os.environ.pop("TDO_REQUIRE_WALKTHROUGHS", None)     # patch.dict restores it
 
     def tearDown(self):
         self.env.stop()
@@ -208,6 +209,11 @@ class RecordFlowTest(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
 
     def test_record_prereqs_missing(self):
+        absent = self.root / "absent"                    # do not see this machine's BIOS or core
+        for name in ("default_system_dir", "default_core_path"):
+            p = mock.patch(f"tdo.core.{name}", return_value=absent)
+            p.start()
+            self.addCleanup(p.stop)
         with mock.patch("shutil.which", return_value=None):
             missing = wt.record_prereqs("g")
         text = " ".join(missing)

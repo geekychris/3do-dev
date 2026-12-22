@@ -44,7 +44,7 @@ def _root() -> Path:
 
 
 def check_name(name: str) -> str:
-    if not isinstance(name, str) or not NAME_RE.match(name):
+    if not isinstance(name, str) or not NAME_RE.fullmatch(name):
         raise DisasmError(f"bad name {name!r} (letters, digits, _ and - only)")
     return name
 
@@ -681,7 +681,9 @@ def get_analysis(project: str | None = None, file: str | None = None, load: int 
         img_loader = lambda: load_project(project)           # noqa: E731
     else:
         p = Path(file)
-        p = p if p.is_absolute() else _root() / p
+        if p.is_absolute() or any(part.startswith(".") for part in p.parts):     # also refuses '..'
+            raise DisasmError("file must be a repository-relative path without '..' or hidden parts")
+        p = _root() / p
         key = (str(p), load, _mtime(p))
         img_loader = lambda: load_file(p, load)               # noqa: E731
     name = project or re.sub(r"[^A-Za-z0-9_-]", "_", Path(file).stem)

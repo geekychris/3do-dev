@@ -39,7 +39,7 @@ def root() -> Path:
 
 
 def project_dir(game: str) -> Path:
-    if not GAME_RE.match(game or ""):
+    if not GAME_RE.fullmatch(game or ""):
         raise WalkthroughError(f"bad game name {game!r}")
     return root() / "projects" / game
 
@@ -404,7 +404,8 @@ def index_markdown() -> str:
                            else "none recorded yet; hello is the first to record (`./3do walkthrough record hello`)."), "",
              "| Game | Walkthrough | Replay steps | End frame |", "|---|---|---|---|"]
     have = set(games_with_walkthroughs())
-    for g in games_in_docs():
+    listed = games_in_docs()
+    for g in listed + sorted(have - set(listed)):          # sample projects (hello) are not games
         if g in have:
             i = info(g)
             lines.append(f"| {g} | [WALKTHROUGH.md](../projects/{g}/WALKTHROUGH.md) | {i['steps']} | {i['end_frame']} |")

@@ -283,6 +283,7 @@ at the top of `tools/tdo/src/tdo/osinspect.py`.
 Everything is JSON. Errors use real status codes with `{"error": "..."}`:
 400 for bad arguments, 404 for an unknown session or command, 409 when a command fails,
 422 when a build or test fails.
+A foreign `Host` header or a cross-origin write gets 403 (see [DEBUGGER.md](DEBUGGER.md#access-rules)).
 
 | Method | Path | |
 |---|---|---|
@@ -296,7 +297,7 @@ Everything is JSON. Errors use real status codes with `{"error": "..."}`:
 | POST | `/api/sessions` | start one: `{"target": "demo", "window": false, "mode": "paused", "bios": "panafz10.bin"}` |
 | POST | `/api/sessions/{pid}/select` | make it the current session |
 | DELETE | `/api/sessions/{pid}` | stop it |
-| GET / POST | `/api/sessions/{pid}/cmd/{command}` | run any session command, with args as query params or a JSON body |
+| GET / POST | `/api/sessions/{pid}/cmd/{command}` | run any session command, with args as query params or a JSON body (debugger commands that change state are POST-only) |
 | GET / POST | `/api/cmd/{command}` | same, on the current session |
 | GET | `/api/sessions/{pid}/screen.png?scale=2`, `/api/screen.png` | current frame |
 | GET | `/api/events?session={pid}` | SSE: `status` (twice a second), `log`, `stop`, `run`, `crash`, `event` |

@@ -23,6 +23,9 @@ session can do (67+ commands) as REST:
     GET  /api/artifact?path=build/x.gif      a generated file under build/
     /mcp                                     the MCP server (streamable HTTP)
 
+Requests with a foreign Host header and cross-origin writes are refused (websec.py); commands that
+change debugger state are POST-only.
+
 Errors use real HTTP status codes with {"error": "..."} bodies.
 """
 from __future__ import annotations
@@ -279,7 +282,14 @@ async def select(request: Request):
     return ok({"current": pid})
 
 
+# debugger commands that change state: POST only (GET -> 405)
+POST_ONLY = {"step_over", "step_out", "step_line", "run_to", "break_line", "break_if", "watch_ex",
+             "watch_expr", "coverage", "rewind_enable", "rewind_run", "rewind"}
+
+
 async def run_cmd(request: Request):
+    if request.method != "POST" and request.path_params["command"] in POST_ONLY:
+        return err(f"{request.path_params['command']} changes state: use POST", 405)
     pid = request.path_params.get("pid")
     pid = int(pid) if pid else (int(request.query_params["session"]) if "session" in request.query_params else None)
     try:
@@ -370,6 +380,8 @@ def _disasm_api(fn):
         from . import disasm
         try:
             args = await args_of(request)
+            if request.method != "POST" and fn is disasm.api_coverage and args.get("action", "status") != "status":
+                return err("changing coverage needs POST", 405)
             return ok(await run_in_threadpool(lambda: fn(**args)))
         except disasm.DisasmError as ex:
             return err(str(ex), 404 if "LaunchMe" in str(ex) else 400)
@@ -457,11 +469,13 @@ ROUTES = [
 ]
 
 
-def make_app():
+def make_app(bind_host: str = "127.0.0.1"):
     """Our REST routes on the MCP server's Starlette app (keeps its lifespan for /mcp)."""
     from .mcp_server import server as mcp
+    from .websec import Guard
     app = mcp.streamable_http_app(streamable_http_path="/mcp")
     app.router.routes[0:0] = ROUTES
+    app.add_middleware(Guard, bind_host=bind_host)      # covers /mcp too
     return app
 
 
@@ -471,4 +485,4 @@ def main(port: int = 3330, host: str = "127.0.0.1", open_browser: bool = False):
     print(f"3DO DevBench on {url}  (REST /api, events /api/events, MCP /mcp)", flush=True)
     if open_browser:
         threading.Timer(1.0, lambda: os.system(f"open {url} >/dev/null 2>&1 || xdg-open {url} >/dev/null 2>&1")).start()
-    uvicorn.run(make_app(), host=host, port=port, log_level="warning")
+    uvicorn.run(make_app(host), host=host, port=port, log_level="warning")

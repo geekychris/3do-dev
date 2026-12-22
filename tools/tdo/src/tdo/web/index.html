@@ -291,7 +291,8 @@ details summary { cursor: pointer; padding: 4px 0; }
     <div class="card">
       <h3>REST API <span class="sp"></span><a href="/api/openapi.json" target="_blank" style="color:var(--blue)">openapi.json</a></h3>
       <p class="hint">Every command below is <code>POST /api/sessions/{pid}/cmd/{name}</code> with a JSON body
-        (or <code>GET</code> with query parameters); <code>/api/cmd/{name}</code> targets the current session.
+        (read-only and older commands also take <code>GET</code> with query parameters; debugger commands that
+        change state are POST-only); <code>/api/cmd/{name}</code> targets the current session.
         Also: <code>/api/sessions</code>, <code>/api/projects</code>, <code>/api/screen.png</code>,
         <code>/api/events</code> (SSE), and MCP at <code>/mcp</code>.</p>
       <input type="text" id="apiFilter" placeholder="filter commands" oninput="renderApi()" style="width:240px">

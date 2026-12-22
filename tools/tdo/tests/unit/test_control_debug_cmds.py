@@ -1,9 +1,15 @@
+import shutil
+import tempfile
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
+from elfbuild import sample_elf
 from fakecpu import FakeCPU
 from test_debugger_logic import PROG
 from tdo.control import Controller
+from tdo.dbginfo import DebugInfo
 
 EXISTING = ['addr2sym', 'analog', 'break', 'breakpoints', 'continue', 'crashes', 'delete', 'devices', 'disasm', 'events', 'find_mem', 'folios', 'halt', 'help', 'hold', 'lightgun', 'load', 'load_state', 'log', 'mouse', 'options', 'os_audio', 'os_devices', 'os_diff', 'os_files', 'os_folios', 'os_graphics', 'os_item', 'os_items', 'os_memory', 'os_ports', 'os_semaphores', 'os_snapshot', 'os_summary', 'os_tasks', 'pause', 'ping', 'press', 'profile', 'ps', 'quit', 'read_mem', 'read_u32', 'reboot', 'record_gif', 'regs', 'release', 'reset', 'run', 'run_until', 'save_state', 'screenshot', 'sequence', 'set_device', 'set_option', 'set_reg', 'status', 'step', 'stepi', 'stop_info', 'swi_calls', 'swi_trace', 'symbols', 'tracepoint', 'unwatch', 'watch', 'write_mem', 'write_u32']
 
@@ -51,6 +57,17 @@ class DebugCommandsTest(unittest.TestCase):
         c._debugger().resume()
         self.assertEqual(cpu.r[0], 1)
         self.assertEqual(c.s.breakpoints, {0x204})
+
+    def test_source_view_defaults_to_pc(self):
+        c, cpu = controller()
+        src = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, src)
+        (src / "main.c").write_text("\n" * 20)
+        di = DebugInfo(sample_elf(), [src])
+        c.s.load_base = lambda: cpu.r[15] - 0x1008               # pc is fact's first row
+        with mock.patch.object(c, "_debuginfo", return_value=di), mock.patch("tdo.control.repo_root", return_value=src):
+            out = c.handle("source_view")
+        self.assertEqual((out["file"], out["line"]), ("main.c", 12))
 
     def test_bad_params(self):
         c, _ = controller()

@@ -29,12 +29,20 @@ an assembly leaf `dbt_mix` in `src/asm.s`).
 Expressions (`tdo/expr.py`, no `eval`): numbers, `r0..r15 sp lr pc cpsr`, flags `fn fz fc fv`, symbols and
 globals, `byte() half() word()`, unary `*` (word read), `+ - * / % << >> & | ^ ~ ! == != < > <= >= && ||`.
 
+## Access rules
+
+The DevBench refuses (403) requests whose `Host` is not `localhost`, `127.0.0.1`, `::1` or the `--host` name
+(with `--host 0.0.0.0`: any IP address, no DNS names), and writes whose `Origin` is not the DevBench itself.
+The commands above that change state (`step_over`, `step_out`, `step_line`, `run_to`, `break_line`, `break_if`,
+`watch_ex`, `watch_expr`, `coverage`, `rewind_enable`, `rewind_run`, `rewind`) need `POST`; `GET` gets 405.
+`source_view` without `file` or `pc` shows the line of the current pc.
+
 ## Source info
 
 `build/<p>.elf` carries DWARF (the AIF is `-nodebug`) and is linked so that addresses equal `.sym` offsets;
 runtime address = load base + ELF address. `tdo/dwarfline.py` is a stdlib parser for `.debug_line`
 and `.debug_info` (functions, globals with a fixed address) that tolerates the DW_FORM quirks `elffix.py`
-documents. Without DWARF the page falls back to the disassembly at the pc. Assembly files built with armasm
+documents, and Norcroft's `DW_FORM_indirect` (the real form precedes the value). Without DWARF the page falls back to the disassembly at the pc. Assembly files built with armasm
 have no line info and use that fallback too.
 
 ## Call stack

@@ -50,25 +50,7 @@ def read_elf(data: bytes) -> Elf:
                 out[name] = data[h[4]:h[4] + h[5]]
     except (struct.error, ValueError) as e:
         raise DwarfError(f"corrupt ELF: {e}") from None
-    return Elf(E == ">", out, _symtab(out, E))
-
-
-def _symtab(secs: dict[str, bytes], E: str) -> dict[str, int]:
-    """name -> value of the defined symbols in .symtab (function symbols win on clashes)."""
-    st, names = secs.get(".symtab"), secs.get(".strtab", b"")
-    out: dict[str, int] = {}
-    if not st:
-        return out
-    for o in range(16, len(st) - 15, 16):
-        n, val, _size, info, _other, shndx = struct.unpack_from(E + "IIIBBH", st, o)
-        if shndx == 0 or n >= len(names) or (info & 0xF) in (3, 4):   # undefined / section / file
-            continue
-        e = names.find(b"\0", n)
-        if e > n:
-            nm = names[n:e].decode("latin-1")
-            if nm not in out or (info & 0xF) == 2:
-                out[nm] = val
-    return out
+    return Elf(E == ">", out)
 
 
 class Reader:
@@ -263,6 +245,8 @@ def _abbrevs(data: bytes, off: int, big: bool):
 
 
 def _form(r: Reader, form: int, asz: int, strsec: bytes, ver: int):
+    while form == 0x16:                       # indirect: the real form precedes the value (Norcroft)
+        form = r.uleb()
     if form == 0x01:
         return r.u(asz)                       # addr
     if form in (0x0B, 0x0C):                  # data1, flag
