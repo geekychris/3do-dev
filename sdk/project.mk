@@ -62,7 +62,8 @@ INCFLAGS = -I$(SRC_DIR) -I$(SDK_DIR)/include -I$(DEVKIT)/include/3do -I$(DEVKIT)
 # -g only adds debug tables to the objects; the disc's AIF is linked -nodebug.
 CFLAGS   = -g $(OPT) -bigend -za1 -zi4 -fa -fh -fx -fpu none -arch 3 -apcs "3/32/nofp/swst/wide/softfp" $(EXTRA_CFLAGS)
 CXXFLAGS = $(CFLAGS)
-ASFLAGS  = -bigend -fpu none -arch 3 -apcs "3/32/nofp/swst"
+# -g: .debug_line for the debugger's source view (as for CFLAGS, nothing reaches the AIF).
+ASFLAGS  = -g -bigend -fpu none -arch 3 -apcs "3/32/nofp/swst"
 LDCOMMON = -match 0x1 -noscanlib -nozeropad -remove -dupok
 LDFLAGS  = $(LDCOMMON) -ro-base 0 -nodebug -aif -reloc
 # The AIF has a 0x80-byte header before the code, so linking the ELF at 0x80

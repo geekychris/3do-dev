@@ -78,6 +78,21 @@ def main():
         check("live listing shows code at pc", all(x["kind"] == "code" for x in lines), str(lines))
         c.call("delete")
 
+        # assembly has source lines too: stop in the leaf routine and step one line
+        c.call("break", addr="dbt_mix")
+        c.call("continue", max_frames=120)
+        st = c.call("debug_state")
+        line = st.get("line") or ["", 0]
+        check("source line in assembly", st["source"] and line[0].endswith("asm.s"),
+              f"{st.get('line')} err={st.get('source_error')}")
+        c.call("delete")
+        if line[0].endswith("asm.s"):
+            view = c.call("source_view")
+            check("assembly source view", any("MOV     r0" in x["text"] for x in view["lines"]), str(view["path"]))
+            c.call("step_line", mode="over")
+            after = c.call("debug_state")["line"]
+            check("step one assembly line", after == [line[0], line[1] + 1], f"{line} -> {after}")
+
         # conditions also hold when the CPU free-runs (the page's Run button)
         c.call("break_if", addr="fact", cond="r0 == 3")
         c.call("continue", max_frames=0)

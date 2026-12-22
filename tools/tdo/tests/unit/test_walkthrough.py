@@ -304,5 +304,21 @@ class RecordFlowTest(unittest.TestCase):
         self.assertTrue((self.root / "shots" / "hello.png").is_file())
 
 
+class WindowedPlayTest(unittest.TestCase):
+    def test_session_is_paused_for_the_replay_then_resumed(self):
+        """A free-running session advances between control calls and overshoots close steps."""
+        calls = []
+        client = mock.Mock()
+        client.call.side_effect = lambda name, **kw: calls.append(name)
+        with mock.patch("tdo.control.SessionClient.spawn", return_value=client) as spawn, \
+                mock.patch.object(wt, "load", return_value=doc()), \
+                mock.patch.object(wt, "iso_path", return_value=Path("g.iso")), \
+                mock.patch.object(wt, "replay", side_effect=lambda d, s: calls.append("replay") or {"ok": True}):
+            self.assertEqual(wt.main(["g"]), 0)
+        self.assertEqual(spawn.call_args.kwargs.get("mode"), "paused")
+        self.assertTrue(spawn.call_args.kwargs.get("window"))
+        self.assertEqual(calls, ["replay", "run"])
+
+
 if __name__ == "__main__":
     unittest.main()

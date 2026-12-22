@@ -231,13 +231,30 @@ def replay(drv, doc: dict, say=True) -> dict:
     return res
 
 
+def iso_path(game: str, doc: dict) -> Path:
+    """The disc image the walkthrough plays on; WalkthroughError when it is not built."""
+    iso = project_dir(game) / doc["iso"]
+    if not iso.is_file():
+        raise WalkthroughError(f"{iso} is not built (./3do build {game})")
+    return iso
+
+
+def play_windowed(game: str) -> dict:
+    """Replay GAME in a new window session with captions, then leave it running to play on."""
+    from .control import SessionClient
+    doc = load(game)
+    # paused: a free-running session advances between control calls and overshoots close steps
+    c = SessionClient.spawn(str(iso_path(game, doc)), window=True, mode="paused")
+    res = replay(SessionDriver(c), doc)
+    c.call("run")
+    return res
+
+
 def check(game: str, bios: str | None = None) -> dict:
     """Headless replay of GAME's walkthrough from boot (used by the per-game replay test)."""
     from .core import Emulator
     doc = load(game)
-    iso = project_dir(game) / doc["iso"]
-    if not iso.is_file():
-        raise WalkthroughError(f"{iso} is not built (./3do build {game})")
+    iso = iso_path(game, doc)
     with Emulator(bios=bios) if bios else Emulator() as emu:
         emu.load(iso)
         return replay(EmuDriver(emu), doc, say=False)
@@ -451,10 +468,7 @@ def main(argv=None):
         if a.check or a.headless:
             res = check(a.game)
         else:
-            from .control import SessionClient
-            doc = load(a.game)
-            c = SessionClient.spawn(str(project_dir(a.game) / doc["iso"]), window=True)
-            res = replay(SessionDriver(c), doc)
+            res = play_windowed(a.game)
     except WalkthroughError as e:
         print(f"FAIL: {e}", file=sys.stderr)
         return 1

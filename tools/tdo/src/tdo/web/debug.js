@@ -38,17 +38,18 @@ async function refresh() {
   if (st.halted) {
     const f = st.frames[0];
     cur = {file: st.line ? st.line[0] : null, line: st.line ? st.line[1] : null};
-    if (st.source && st.line) await showSource(st.line[0], st.line[1]); else $("srcTitle").textContent = "Source", $("srcBody").textContent = st.source ? "no line info at pc" : "no DWARF for this program: use the disassembly below";
+    if (st.source && st.line) await showSource(st.line[0], st.line[1], st.breakpoints); else $("srcTitle").textContent = "Source", $("srcBody").textContent = st.source ? "no line info at pc" : "no DWARF for this program: use the disassembly below";
     try { const d = await cmd("disasm", {addr: f.pc, count: 10}); $("asm").textContent = d.listing || d.error; } catch (e) { $("asm").textContent = e.message; }
   }
 }
 
-async function showSource(file, line) {
+async function showSource(file, line, breakpoints) {
   try {
     const s = await cmd("source_view", {file, line, context: 40});
     $("srcTitle").textContent = `${s.path}:${line}`;
-    const bps = new Set((window._bpLines || []));
-    $("srcBody").innerHTML = s.lines.map(l => `<div class="ln${l.n === line ? " cur" : ""}${l.n === selLine ? " sel" : ""}${bps.has(l.n) ? " bp" : ""}" data-n="${l.n}">` +
+    // markers follow the live breakpoint list, so they are per file and vanish on delete
+    const bps = new Set((breakpoints || []).map(b => b.addr));
+    $("srcBody").innerHTML = s.lines.map(l => `<div class="ln${l.n === line ? " cur" : ""}${l.n === selLine ? " sel" : ""}${l.addrs.some(a => bps.has(a)) ? " bp" : ""}" data-n="${l.n}" tabindex="0" title="Enter: select line, B: breakpoint">` +
       `<span class="g" data-g="${l.n}">${l.n}</span><span class="c">${esc(l.text)}</span></div>`).join("");
     $("srcBody").dataset.file = file;
     const el = $("srcBody").querySelector(".cur"); if (el) el.scrollIntoView({block: "center"});
@@ -59,10 +60,16 @@ $("srcBody").addEventListener("click", async e => {
   const g = e.target.closest("[data-g]"), row = e.target.closest(".ln");
   const file = $("srcBody").dataset.file;
   if (g) {
-    try { await cmd("break_line", {file, line: +g.dataset.g}); (window._bpLines = window._bpLines || []).push(+g.dataset.g); say("breakpoint set"); }
+    try { await cmd("break_line", {file, line: +g.dataset.g}); say("breakpoint set"); }
     catch (err) { say(err.message, true); }
     await refresh();
   } else if (row) { selLine = +row.dataset.n; document.querySelectorAll(".ln.sel").forEach(x => x.classList.remove("sel")); row.classList.add("sel"); }
+});
+$("srcBody").addEventListener("keydown", e => {
+  const row = e.target.closest(".ln");
+  if (!row || e.ctrlKey || e.metaKey || e.altKey) return;
+  const hit = e.key === "b" || e.key === "B" ? row.querySelector("[data-g]") : (e.key === "Enter" || e.key === " ") ? row.querySelector(".c") : null;
+  if (hit) { e.preventDefault(); hit.click(); }
 });
 $("bps").addEventListener("click", async e => {
   if (e.target.dataset.b) await act("delete", {addr: e.target.dataset.b});

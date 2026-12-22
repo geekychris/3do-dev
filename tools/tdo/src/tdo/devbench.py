@@ -433,9 +433,13 @@ async def walkthrough_play(request: Request):
     from . import walkthrough
     g = request.path_params["game"]
     try:
-        walkthrough.load(g)
+        doc = walkthrough.load(g)
     except walkthrough.WalkthroughError as ex:
         return err(str(ex), 404 if "no " in str(ex) else 400)
+    try:
+        walkthrough.iso_path(g, doc)      # the child's output is discarded: fail here, visibly
+    except walkthrough.WalkthroughError as ex:
+        return err(str(ex), 409)
     subprocess.Popen([sys.executable, "-m", "tdo.cli", "walkthrough", g], cwd=str(ROOT),
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     return ok({"started": g})

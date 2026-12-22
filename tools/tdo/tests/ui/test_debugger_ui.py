@@ -91,6 +91,17 @@ def main():
         pg.click("[data-wp]")
         pg.wait_for_timeout(500)
         check("watchpoint removed", pg.locator("[data-wp]").count() == 0)
+        # gutter markers follow the breakpoint list, and a line can be reached and broken on by keyboard
+        post("/api/cmd/delete", {})
+        pg.reload()
+        pg.wait_for_selector(".ln.cur")
+        check("no marker without a breakpoint", pg.locator(".ln.bp").count() == 0)
+        pg.locator(".ln.cur").press("b")
+        pg.wait_for_selector(".ln.bp", timeout=15000)
+        check("keyboard sets a breakpoint and marks its line", pg.locator(".ln.cur.bp").count() == 1)
+        pg.click("#bps [data-b]")
+        pg.wait_for_timeout(1000)
+        check("marker goes with the breakpoint", pg.locator(".ln.bp").count() == 0)
         # record, run, go back a frame and an instruction
         post("/api/cmd/delete", {})
         post("/api/cmd/pause", {})

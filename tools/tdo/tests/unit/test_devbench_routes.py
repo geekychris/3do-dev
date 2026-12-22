@@ -51,6 +51,14 @@ class RoutesTest(unittest.TestCase):
             clear.assert_not_called()
         self.assertEqual(self.c.get("/api/disasm/coverage?project=hello").status_code, 200)
 
+    def test_play_without_a_built_iso_is_refused(self):
+        with mock.patch("tdo.walkthrough.load", return_value={"iso": "build/absent.iso"}), \
+                mock.patch.object(devbench.subprocess, "Popen") as popen:
+            r = self.c.post("/api/walkthroughs/hello/play")
+        self.assertEqual(r.status_code, 409)
+        self.assertIn("not built", r.json()["error"])
+        popen.assert_not_called()
+
     def test_bad_paths_refused(self):
         root = str(devbench.ROOT)
         for params in ({"file": "../x"}, {"file": "/etc/passwd"}, {"file": root + "/README.md"},

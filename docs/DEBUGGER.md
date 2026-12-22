@@ -42,8 +42,8 @@ The commands above that change state (`step_over`, `step_out`, `step_line`, `run
 `build/<p>.elf` carries DWARF (the AIF is `-nodebug`) and is linked so that addresses equal `.sym` offsets;
 runtime address = load base + ELF address. `tdo/dwarfline.py` is a stdlib parser for `.debug_line`
 and `.debug_info` (functions, globals with a fixed address) that tolerates the DW_FORM quirks `elffix.py`
-documents, and Norcroft's `DW_FORM_indirect` (the real form precedes the value). Without DWARF the page falls back to the disassembly at the pc. Assembly files built with armasm
-have no line info and use that fallback too.
+documents, and Norcroft's `DW_FORM_indirect` (the real form precedes the value). Without DWARF the page falls back to the disassembly at the pc. C and assembly both have source view and line stepping
+(`armcc -g`, `armasm -g`; see `sdk/project.mk`).
 
 ## Call stack
 

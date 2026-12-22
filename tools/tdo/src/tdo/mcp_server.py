@@ -634,7 +634,7 @@ def walkthrough_play(game: str, check: bool = False) -> str:
     otherwise opens a window session and plays it with captions."""
     import sys
     from . import walkthrough
-    walkthrough.load(game)
+    walkthrough.iso_path(game, walkthrough.load(game))
     args = [sys.executable, "-m", "tdo.cli", "walkthrough", game] + (["--check"] if check else [])
     if check:
         r = subprocess.run(args, cwd=str(ROOT), capture_output=True, text=True, timeout=1800)
