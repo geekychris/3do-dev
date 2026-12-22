@@ -769,7 +769,7 @@ class Controller:
             f = di.function_at(pc - base) if base is not None else None
             out.update(units=len(di.units), funcs=len(di.funcs), rows=len(di._rows),
                        func_at_pc=f.name if f else None,
-                       pc_line=self._line_of(pc))
+                       pc_line=self._line_of(pc), rebased=di.rebased)
         return out
 
     def cmd_source_view(self, file: str = "", line: int = 0, context: int = 12, pc=None):

@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from elfbuild import sample_elf, build_elf, line_section
+from elfbuild import sample_elf, build_elf, line_section, unrelocated_elf, symtab_sections, info_sections
 from tdo import dwarfline as dw
 from tdo.dbginfo import DebugInfo
 
@@ -21,18 +21,23 @@ class DwarfTest(unittest.TestCase):
         self.assertIsNone(di.function_at(0x2000))
         self.assertEqual(di.function("main").low, 0x1000)
 
-    def test_line_for_function_entry_and_end_seq(self):
-        di = DebugInfo(sample_elf())
-        f = di.function("fact")
-        self.assertEqual(di.line_for_pc(f.low), di.line_for_pc(f.low + 1))
-        self.assertIsNotNone(di.line_for_pc(f.low))
-        # an end_sequence row sharing a function's entry pc must not hide the real row
-        di._rows.append((f.low, "x.c", 0, True))
-        di._rows.sort(key=lambda r: (r[0], r[3] is False, ))
-        di._rows.sort(key=lambda r: (r[0], not r[3]))   # real row first, end marker last
-        di._addrs = [r[0] for r in di._rows]
-        self.assertIsNotNone(di.line_for_pc(f.low))
-        self.assertIsNone(di.line_for_pc(0x500))
+    def test_unrelocated_debug_sections_are_rebased_from_symtab(self):
+        # fails on the old code: rows/funcs object-relative, so pc at fact's entry had no line
+        di = DebugInfo(unrelocated_elf(0x49C))
+        fact = di.function("fact")
+        self.assertEqual(fact.low, 0x49C + 8)
+        self.assertEqual(di.line_for_pc(0x49C), ("main.c", 10))
+        self.assertEqual(di.line_for_pc(fact.low), ("main.c", 12))
+        self.assertEqual(di.function_at(fact.low).name, "fact")
+        self.assertEqual(di.addrs_for_line("main.c", 12), [fact.low])
+
+    def test_relocated_with_symtab_is_untouched(self):
+        ab, info = info_sections()
+        secs = {".debug_abbrev": ab, ".debug_info": info, ".debug_line": line_section()}
+        secs.update(symtab_sections({"main": 0x1000, "fact": 0x1008}))
+        di = DebugInfo(build_elf(secs))
+        self.assertEqual(di.rebased, {})
+        self.assertEqual(di.line_for_pc(0x1008), ("main.c", 12))
 
     def test_globals(self):
         di = DebugInfo(sample_elf())
