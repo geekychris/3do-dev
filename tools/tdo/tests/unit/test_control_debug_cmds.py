@@ -62,3 +62,42 @@ class DebugCommandsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ConditionalContinueTest(unittest.TestCase):
+    def test_continue_with_frames_honours_condition(self):
+        c, cpu = controller()
+        cpu.frame_count = 0
+        c.handle("break_if", {"addr": 0x204, "cond": "r0 == 1"})
+        out = c.handle("continue", {"max_frames": 600})
+        self.assertEqual(out["pc"], "0x00000204")
+        self.assertEqual(cpu.r[0], 1)
+        self.assertIn("frame", out)
+
+    def test_unconditional_stops_at_first_hit(self):
+        c, cpu = controller()
+        c.handle("break", {"addr": 0x204})
+        c.handle("continue", {"max_frames": 600})
+        self.assertEqual(cpu.r[0], 3)
+
+    def test_delete_and_plain_break_clear_conditions(self):
+        c, cpu = controller()
+        d = c._debugger()
+        c.handle("break_if", {"addr": 0x204, "cond": "r0 == 1"})
+        c.handle("delete", {"addr": 0x204})
+        self.assertEqual(d.conds, {})
+        c.handle("break_if", {"addr": 0x204, "cond": "r0 == 1"})
+        c.handle("break", {"addr": 0x204})
+        self.assertEqual(d.conds, {})
+        c.handle("break_if", {"addr": 0x204, "cond": "r0 == 1"})
+        c.handle("delete")
+        self.assertEqual(d.conds, {})
+        c.handle("break", {"addr": 0x204})
+        c.handle("continue", {"max_frames": 600})
+        self.assertEqual(cpu.r[0], 3)
+
+    def test_debug_state_reports_source_error(self):
+        c, cpu = controller()
+        st = c.handle("debug_state")
+        self.assertFalse(st["source"])
+        self.assertTrue(st["source_error"])

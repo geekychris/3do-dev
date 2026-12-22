@@ -43,4 +43,7 @@ jobs:
             build/*.log
             build/sessions/*.log
             third_party/opera-libretro/build.log
+            projects/dbtest/build/dbtest.elf
+            projects/dbtest/build/dbtest.sym
+            projects/dbtest/build/*.log
           if-no-files-found: ignore

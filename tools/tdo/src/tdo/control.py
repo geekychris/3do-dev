@@ -74,6 +74,7 @@ class Controller:
         self.log_cursor = 0
         self._dbg = None
         self._di = None
+        self._di_error = None
         self._rw = None
 
     @property
@@ -503,8 +504,8 @@ class Controller:
         """Resume a halted CPU. max_frames>0: run synchronously until a stop or that many frames."""
         e = self.emu
         if max_frames:
-            info = e.run_until_stop(int(max_frames))
-            return {"frame": e.frame_count, **self._fmt_stop(info)}
+            info = self._debugger().resume(int(max_frames))   # evaluates conditional breakpoints
+            return {"frame": e.frame_count, **self._stop_view(info)}
         e.cont()
         return {"halted": False}
 
@@ -530,6 +531,7 @@ class Controller:
         a = self._sym(addr)
         self.emu.bp_add(a)
         self.s.breakpoints.add(a)
+        self._debugger().conds.pop(a, None)               # plain break is unconditional
         return {"breakpoints": [f"{_h(x)} {self.s.symbolize(x) or ''}".strip() for x in sorted(self.s.breakpoints)]}
 
     def cmd_breakpoints(self):
@@ -543,10 +545,12 @@ class Controller:
         if addr is None:
             self.emu.bp_clear()
             self.s.breakpoints.clear()
+            self._debugger().conds.clear()
         else:
             a = self._sym(addr)
             self.emu.bp_remove(a)
             self.s.breakpoints.discard(a)
+            self._debugger().conds.pop(a, None)
         return {"breakpoints": [_h(x) for x in sorted(self.s.breakpoints)]}
 
     def cmd_watch(self, addr, length: int = 4, kind: str = "write"):
@@ -752,7 +756,21 @@ class Controller:
         st["stop"] = self._stop_view(self.emu.stop_info()) if self.emu.halted else None
         st["base"] = self.s.load_base()
         st["source"] = bool(self._debuginfo())
+        st["source_error"] = None if st["source"] else (self._di_error or "no program ELF / symbols loaded")
         return st
+
+    def cmd_debug_info(self):
+        """Diagnostics for source-level info: DWARF parse status, function/line counts, line at pc."""
+        di, base = self._debuginfo(), self.s.load_base()
+        out = {"source": bool(di), "error": self._di_error, "base": base,
+               "line_errors": getattr(di, "errors", []) if di else []}
+        if di:
+            pc = self.emu.regs()["pc"]
+            f = di.function_at(pc - base) if base is not None else None
+            out.update(units=len(di.units), funcs=len(di.funcs), rows=len(di._rows),
+                       func_at_pc=f.name if f else None,
+                       pc_line=self._line_of(pc))
+        return out
 
     def cmd_source_view(self, file: str = "", line: int = 0, context: int = 12, pc=None):
         """Source text around FILE:LINE (or the line of PC) from the project; files are served from the repo only."""

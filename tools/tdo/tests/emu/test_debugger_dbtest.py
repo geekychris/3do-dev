@@ -32,7 +32,8 @@ def main():
         info = c.call("continue", max_frames=120)
         check("breakpoint at fact", info.get("halted") and "fact" in (info.get("where") or ""), str(info))
         st = c.call("debug_state")
-        check("source line for pc", st["source"] and st["stop"].get("line"), str(st.get("stop")))
+        check("source line for pc", st["source"] and st["stop"].get("line"), str(st.get("stop")) + " source=" + str(st.get("source"))
+              + " err=" + str(st.get("source_error")) + " info=" + str(c.call("debug_info")))
         check("call stack has main", any("main" in (f.get("symbol") or "") for f in st["frames"]),
               str([f.get("symbol") for f in st["frames"]]))
         c.call("delete")

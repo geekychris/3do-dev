@@ -21,6 +21,19 @@ class DwarfTest(unittest.TestCase):
         self.assertIsNone(di.function_at(0x2000))
         self.assertEqual(di.function("main").low, 0x1000)
 
+    def test_line_for_function_entry_and_end_seq(self):
+        di = DebugInfo(sample_elf())
+        f = di.function("fact")
+        self.assertEqual(di.line_for_pc(f.low), di.line_for_pc(f.low + 1))
+        self.assertIsNotNone(di.line_for_pc(f.low))
+        # an end_sequence row sharing a function's entry pc must not hide the real row
+        di._rows.append((f.low, "x.c", 0, True))
+        di._rows.sort(key=lambda r: (r[0], r[3] is False, ))
+        di._rows.sort(key=lambda r: (r[0], not r[3]))   # real row first, end marker last
+        di._addrs = [r[0] for r in di._rows]
+        self.assertIsNotNone(di.line_for_pc(f.low))
+        self.assertIsNone(di.line_for_pc(0x500))
+
     def test_globals(self):
         di = DebugInfo(sample_elf())
         self.assertEqual(di.globals["counter"].addr, 0x20000)

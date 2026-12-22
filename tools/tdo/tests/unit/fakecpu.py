@@ -43,6 +43,9 @@ class FakeCPU:
     def bp_remove(self, a):
         self.bps.discard(a)
 
+    def bp_clear(self):
+        self.bps.clear()
+
     def wp_add(self, a, n, k):
         self.wps.append((a, n, k))
 

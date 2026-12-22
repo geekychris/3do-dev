@@ -76,3 +76,7 @@ interpreter, `fakecpu.py`), `test_rewind`, `test_hwinspect`, `test_dwarfline` (s
 `test_control_debug_cmds`, `test_mcp_surface`, `test_devbench_routes` (skips without starlette).
 Emulator/UI (CI only, need Docker + BIOS + core): `tools/tdo/tests/emu/test_debugger_dbtest.py`,
 `tools/tdo/tests/ui/test_debugger_ui.py`.
+
+## Diagnosing missing source lines
+
+`debug_state` returns `source_error` when no DWARF could be read; the `debug_info` command (MCP `emu_debug_info`) reports parse errors, function/line counts and the line resolved for the current pc. It is read-only and takes no arguments.

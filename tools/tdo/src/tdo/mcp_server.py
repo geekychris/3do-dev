@@ -578,6 +578,12 @@ def emu_watch_expr(expr: str, remove: bool = False) -> str:
 
 
 @server.tool()
+def emu_debug_info() -> str:
+    """Diagnostics for source-level debugging: DWARF parse status/errors, function and line counts, line at pc."""
+    return _j(_call("debug_info"))
+
+
+@server.tool()
 def emu_debug_state(stack_words: int = 16) -> str:
     """One call: registers, source position, call stack (best effort), stack words, watches, breakpoints."""
     return _j(_call("debug_state", stack_words=stack_words))

@@ -43,9 +43,10 @@ class Debugger:
             self.conds[addr] = cond
         else:
             self.conds.pop(addr, None)
-        if addr not in self.user_bps:
-            self.emu.bp_add(addr)
-            self.user_bps.add(addr)
+        # user_bps is shared with Session.breakpoints, so membership says nothing
+        # about the emulator side: bp_add is idempotent, always arm it.
+        self.emu.bp_add(addr)
+        self.user_bps.add(addr)
 
     def evaluate_check(self, cond: str):
         """Validate syntax without needing the registers to be sensible."""
@@ -95,9 +96,11 @@ class Debugger:
         if temp is not None and temp not in self.user_bps:
             self.emu.bp_add(temp)
             added = True
-        frames_left = max_frames
+        start = getattr(self.emu, "frame_count", 0)
+        rejected = 0
         try:
             while True:
+                frames_left = max_frames - (getattr(self.emu, "frame_count", 0) - start)
                 if self.emu.halted:
                     # leaving a breakpoint: execute that instruction before arming the run
                     info0 = self.emu.stepi(1)
@@ -116,7 +119,11 @@ class Debugger:
                     continue
                 if self._wants_stop(info):
                     return dict(info, hit_temp=False)
-                frames_left = max(1, frames_left - 1)
+                rejected += 1
+                if max_frames - (getattr(self.emu, "frame_count", 0) - start) <= 0:
+                    return dict(info, halted=False, reason="limit", hit_temp=False)
+                if rejected > 100000:
+                    return dict(info, reason="limit", hit_temp=False)
         finally:
             if added:
                 self.emu.bp_remove(temp)

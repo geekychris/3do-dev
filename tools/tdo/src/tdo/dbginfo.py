@@ -18,13 +18,18 @@ class DebugInfo:
         self.funcs = sorted((f for u in self.units for f in u.funcs), key=lambda f: f.low)
         self.globals = {v.name: v for u in self.units for v in u.vars}
         self.roots = [Path(r).resolve() for r in (roots or [])]
+        self.errors: list[str] = []
         self._rows: list[tuple[int, str, int, bool]] = []     # (addr, file, line, end_seq)
         self._by_line: dict[tuple[str, int], list[int]] = {}
         if ".debug_line" in s:
             for u in self.units:
                 if u.stmt_list is None:
                     continue
-                t = dw.parse_line(s[".debug_line"], u.stmt_list, elf.big, u.comp_dir)
+                try:
+                    t = dw.parse_line(s[".debug_line"], u.stmt_list, elf.big, u.comp_dir)
+                except dw.DwarfError as ex:          # keep other units' lines
+                    self.errors.append(f"{u.name}: {ex}")
+                    continue
                 for row in t.rows:
                     f = t.files[row.file] if row.file < len(t.files) else u.name
                     if not os.path.isabs(f) and not f.startswith(u.comp_dir) and u.comp_dir and "/" not in f:
@@ -42,14 +47,28 @@ class DebugInfo:
 
     def line_for_pc(self, pc: int) -> tuple[str, int] | None:
         i = bisect.bisect_right(self._addrs, pc) - 1
-        while i >= 0 and self._rows[i][3] and self._addrs[i] == pc and False:
-            i -= 1
         if i < 0:
             return None
         addr, f, line, end = self._rows[i]
-        if end:
+        if not end:
+            return f, line
+        # an end_sequence row at/below pc: inside a known function fall back to the
+        # nearest preceding real row of that function (e.g. entry pc shadowed by a
+        # neighbouring sequence's end marker)
+        fn = self.function_at(pc)
+        if fn is None:
             return None
-        return f, line
+        j = i
+        while j >= 0 and self._rows[j][0] >= fn.low:
+            if not self._rows[j][3] and self._rows[j][0] <= pc:
+                return self._rows[j][1], self._rows[j][2]
+            j -= 1
+        for k in range(i, len(self._rows)):          # first row at the function entry
+            if self._rows[k][0] > pc:
+                break
+            if self._rows[k][0] >= fn.low and not self._rows[k][3]:
+                return self._rows[k][1], self._rows[k][2]
+        return None
 
     def addrs_for_line(self, file: str, line: int) -> list[int]:
         hits = []
