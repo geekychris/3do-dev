@@ -8,6 +8,8 @@ disc (`./3do build arcade`) bundles all of them behind a menu.
 Screenshots are from the automated tests; regenerate this page with
 `docs/tools/capture_games.py`.
 
+Walkthroughs (captioned replayable input scripts): see [WALKTHROUGHS.md](WALKTHROUGHS.md).
+
 ## The arcade
 
 Up/Down choose, Left/Right page, A plays. In a game, X goes back to the

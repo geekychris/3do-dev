@@ -27,7 +27,7 @@
 
 EXTERN_C_BEGIN
 
-#define TDO_HARNESS_VERSION 3
+#define TDO_HARNESS_VERSION 4
 
 /* stop reasons (tdo_dbg_stop_info) */
 #define TDO_STOP_NONE      0
@@ -58,6 +58,10 @@ void     opera_arm_harness_set_reg(int n_, uint32_t v_);
 void     opera_arm_harness_set_cpsr(uint32_t v_);
 uint32_t opera_arm_harness_peek8(uint32_t addr_, int *ok_);
 int      opera_arm_harness_poke8(uint32_t addr_, uint8_t val_);
+/* accessors added by the patch in opera_clio.c, opera_vdlp.c and opera_3do.c */
+uint32_t opera_clio_harness_reg(uint32_t offset_);
+void     opera_vdlp_harness_state(uint32_t *out_);
+void     opera_3do_harness_drop_midframe(void);
 
 /* ---- exported API (for the host) ---- */
 uint32_t tdo_version(void);
@@ -110,6 +114,25 @@ void     tdo_wp_clear(void);
    of up to 65536 samples. interval 0 = off. Entries are 2 words: pc, lr. */
 void     tdo_prof_enable(uint32_t interval_);
 uint32_t tdo_prof_read(uint32_t *out_, uint32_t max_entries_);
+
+/* Hardware inspectors (v4): side-effect free. addr_ is a MADAM (0x0330xxxx)
+   or CLIO (0x0340xxxx) register address; returns 0 when it is neither.
+   out_ of tdo_hw_vdl must hold 4 words: head, current, current bitmap,
+   previous bitmap. */
+int      tdo_hw_peek(uint32_t addr_, uint32_t *out_);
+void     tdo_hw_vdl(uint32_t *out_);
+
+/* Call after retro_unserialize (v4): a state is always taken at a frame
+   boundary, so forget any halt or half-run frame left from before the load. */
+void     tdo_state_loaded(void);
+
+/* Instruction counter for reverse stepping (v4). While enabled, counts every
+   instruction executed. stop_at halts (as a step) before the instruction that
+   would make the count exceed n_. */
+void     tdo_insn_enable(int enable_);
+uint64_t tdo_insn_count(void);
+void     tdo_insn_set(uint64_t n_);
+void     tdo_insn_stop_at(uint64_t n_);
 
 EXTERN_C_END
 

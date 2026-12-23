@@ -1,0 +1,20 @@
+{
+ "version": 1,
+ "game": "hello",
+ "iso": "build/hello.iso",
+ "steps": [
+  {
+   "frame": 334,
+   "buttons": "A",
+   "hold": 6,
+   "port": 0,
+   "caption": "Press A: the program logs the press and redraws",
+   "screen": "b9c6e4f1c4386dc3662a78fb6ec59f920ce627a0ba4bbe68a51c89d63f520e5e"
+  }
+ ],
+ "end": {
+  "log": "hello: A pressed",
+  "frame": 346,
+  "screen": "badd80f80e0038dc66c9ae4972f8c710093437b22144f52b50e37ff3404f307a"
+ }
+}

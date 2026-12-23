@@ -13,7 +13,7 @@ index 259a465..d92fa22 100644
  ifeq ($(HAVE_LIBNX), 1)
  	SOURCES_C += \
 diff --git a/libopera/opera_3do.c b/libopera/opera_3do.c
-index cbd5949..3b969b7 100644
+index cbd5949..51a63cf 100644
 --- a/libopera/opera_3do.c
 +++ b/libopera/opera_3do.c
 @@ -28,6 +28,7 @@
@@ -115,6 +115,17 @@ index cbd5949..3b969b7 100644
  }
  
  typedef uint32_t (*opera_3do_state_load_cb_t)(const void *data_, uint32_t size_);
+@@ -713,3 +738,10 @@ opera_3do_state_load(void const *data_,
+       return 0;
+     }
+ }
++
++/* tdo harness: a loaded state is at a frame boundary, so no frame is half run. */
++void
++opera_3do_harness_drop_midframe(void)
++{
++  g_MIDFRAME = 0;
++}
 diff --git a/libopera/opera_3do.h b/libopera/opera_3do.h
 index e9d3867..18d7f8d 100644
 --- a/libopera/opera_3do.h
@@ -250,6 +261,24 @@ index 2f385dc..344a6ec 100644
 +  opera_mem_write8(addr_,val_);
 +  return 1;
 +}
+diff --git a/libopera/opera_clio.c b/libopera/opera_clio.c
+index a272f00..34d603f 100644
+--- a/libopera/opera_clio.c
++++ b/libopera/opera_clio.c
+@@ -1129,3 +1129,13 @@ opera_clio_fifo_write(uint32_t addr_, uint32_t val_)
+         }
+     }
+ }
++
++/* tdo harness: raw register read without the side effects of opera_clio_peek
++   (which advances the PRNG and pops xbus FIFOs for some offsets). */
++uint32_t
++opera_clio_harness_reg(uint32_t offset_)
++{
++  if(offset_ == 0x0)
++    return 0x02020000; /* revision, as opera_clio_peek reports it */
++  return CLIO.regs[offset_ & 0xFFFF];
++}
 diff --git a/libopera/opera_madam.c b/libopera/opera_madam.c
 index 007980a..9338f93 100644
 --- a/libopera/opera_madam.c
@@ -270,6 +299,24 @@ index 007980a..9338f93 100644
        if(KPRINT)
          fputc(val_,stderr);
        return;
+diff --git a/libopera/opera_vdlp.c b/libopera/opera_vdlp.c
+index e052ed3..fefbc8f 100644
+--- a/libopera/opera_vdlp.c
++++ b/libopera/opera_vdlp.c
+@@ -1134,3 +1134,13 @@ opera_vdlp_set_pixel_format(vdlp_pixel_format_e v_)
+ 
+   return 0;
+ }
++
++/* tdo harness: display list pointers for the hardware inspector. */
++void
++opera_vdlp_harness_state(uint32_t *out_)
++{
++  out_[0] = g_VDLP.head_vdl;
++  out_[1] = g_VDLP.curr_vdl;
++  out_[2] = g_VDLP.curr_bmp;
++  out_[3] = g_VDLP.prev_bmp;
++}
 diff --git a/libretro.c b/libretro.c
 index 27e7f9d..3f6a1f6 100644
 --- a/libretro.c

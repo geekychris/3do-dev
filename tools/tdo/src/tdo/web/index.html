@@ -17,6 +17,7 @@ header h1 { font-size: 16px; margin: 0; color: var(--accent2); letter-spacing: .
 header h1 b { color: var(--accent); }
 header button { padding: 3px 8px; font-size: 13px; }
 .pill { padding: 2px 8px; border-radius: 10px; background: var(--panel2); border: 1px solid var(--line); font-size: 12px; font-family: var(--mono); }
+a.pill { color: inherit; text-decoration: none; }
 .pill.ok { color: var(--ok); } .pill.bad { color: var(--bad); border-color: var(--bad); } .pill.warn { color: var(--warn); }
 nav { display: flex; gap: 2px; padding: 0 14px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 nav button { background: none; border: none; color: var(--dim); padding: 9px 14px; cursor: pointer; font-size: 14px; border-bottom: 2px solid transparent; }
@@ -75,6 +76,8 @@ details summary { cursor: pointer; padding: 4px 0; }
   <span id="stMode" class="pill">no session</span>
   <span id="stFrame" class="pill">frame –</span>
   <span id="stCpu" class="pill">CPU –</span>
+  <a href="/debug" class="pill" title="source-level debugger">debugger</a>
+  <a href="/disasm" class="pill" title="whole-memory disassembler">disasm</a>
   <span style="flex:1"></span>
   <button onclick="cmd('run',{speed:1})">▶ Run</button>
   <button onclick="cmd('run',{speed:0})">⏩ Turbo</button>
@@ -289,7 +292,8 @@ details summary { cursor: pointer; padding: 4px 0; }
     <div class="card">
       <h3>REST API <span class="sp"></span><a href="/api/openapi.json" target="_blank" style="color:var(--blue)">openapi.json</a></h3>
       <p class="hint">Every command below is <code>POST /api/sessions/{pid}/cmd/{name}</code> with a JSON body
-        (or <code>GET</code> with query parameters); <code>/api/cmd/{name}</code> targets the current session.
+        (read-only and older commands also take <code>GET</code> with query parameters; debugger commands that
+        change state are POST-only); <code>/api/cmd/{name}</code> targets the current session.
         Also: <code>/api/sessions</code>, <code>/api/projects</code>, <code>/api/screen.png</code>,
         <code>/api/events</code> (SSE), and MCP at <code>/mcp</code>.</p>
       <input type="text" id="apiFilter" placeholder="filter commands" oninput="renderApi()" style="width:240px">
@@ -422,7 +426,8 @@ async function loadProjects() {
     ["built", "built", r => r.built ? new Date(r.built * 1000).toLocaleString() : '<span class="dim">not built</span>'],
     ["_", "", r => `<button class="small" onclick="build('${r.name}')">build</button>
       ${r.iso ? `<button class="small" onclick="quickRun('${r.name}')">run</button>` : ""}
-      <button class="small" onclick="testProj('${r.name}')">test</button>`]]);
+      <button class="small" onclick="testProj('${r.name}')">test</button>
+      ${r.walkthrough ? `<button class="small" onclick="watchWt('${r.name}')">Watch walkthrough</button>` : ""}`]]);
 }
 async function build(n) {
   $("buildOut").textContent = "building " + n + "…";
@@ -433,6 +438,10 @@ async function testProj(n) {
   $("buildOut").textContent = "testing " + n + "…";
   const r = await fetch(`/api/projects/${n}/test`, {method: "POST"}).then(r => r.json());
   $("buildOut").textContent = r.output || r.error; toast(`test ${n}: exit ${r.exit}`, r.exit !== 0);
+}
+async function watchWt(n) {
+  try { await http("POST", `/api/walkthroughs/${n}/play`); toast("replaying walkthrough of " + n + " in a window"); }
+  catch (e) { toast(e.message, true); }
 }
 async function quickRun(n) { $("newTarget").value = n; startSession(); }
 async function loadSummary() {

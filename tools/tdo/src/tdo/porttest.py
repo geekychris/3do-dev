@@ -18,6 +18,8 @@ Screenshots go to projects/<name>/build/test-<label>.png.
 """
 from __future__ import annotations
 
+import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -32,6 +34,11 @@ class PortTest:
         self.failures: list[str] = []
         self.emu = Emulator()
         self.emu.load(self.iso)
+        # TDO_WALKTHROUGH_RECORD=1 (./3do walkthrough <game> --record): log the inputs this test sends as
+        # walkthrough steps and copy the screenshots; finish() writes walkthrough.inputs + WALKTHROUGH.md.
+        self.recording = bool(os.environ.get("TDO_WALKTHROUGH_RECORD"))
+        self._steps: list[dict] = []
+        self._shots: list[str] = []
 
     # ------------------------------------------------------------ reporting
     def check(self, label: str, ok: bool, detail: str = "") -> bool:
@@ -53,7 +60,15 @@ class PortTest:
     def wait_log(self, text: str, max_frames: int = 600, label: str | None = None) -> bool:
         return self.check(label or f"log '{text}'", self.emu.run_until_log(text, max_frames))
 
+    def _rec(self, buttons, hold: int, caption: str, port: int = 0):
+        if self.recording and buttons and hold >= 1:
+            spec = "+".join(b.upper() for b in buttons)
+            self._steps.append({"frame": self.emu.frame_count, "buttons": spec, "hold": hold,
+                                "port": port, "caption": caption})
+
     def press(self, buttons, hold: int = 6, release: int = 6):
+        b = [buttons] if isinstance(buttons, str) else list(buttons)
+        self._rec(b, hold, f"Press {'+'.join(b)}")
         self.emu.press(list(buttons) if not isinstance(buttons, str) else [buttons], hold, release)
 
     def start(self, buttons=("P",), expect: str | None = None, max_frames: int = 300):
@@ -64,6 +79,14 @@ class PortTest:
                        self.emu.run_until_log(expect, max_frames, since=c), self.log_tail())
 
     def play(self, frames: int = 300, hold=(), port: int = 0):
+        if self.recording and hold and self._steps and self._steps[-1]["buttons"] == "+".join(h.upper() for h in hold) \
+                and self._steps[-1]["port"] == port and self._steps[-1]["frame"] + self._steps[-1]["hold"] == self.emu.frame_count:
+            self._steps[-1]["hold"] += frames                 # merge consecutive identical holds
+            self.emu.set_buttons(list(hold), port)
+            self.emu.step(frames)
+            self.emu.set_buttons([], port)
+            return
+        self._rec(list(hold), frames, f"Hold {'+'.join(hold)}" if hold else "", port)
         self.emu.set_buttons(list(hold), port)
         self.emu.step(frames)
         self.emu.set_buttons([], port)
@@ -71,6 +94,8 @@ class PortTest:
     def shot(self, label: str, min_colours: int = 2):
         out = self.dir / "build" / f"test-{label}.png"
         img = self.emu.screenshot(out, scale=2)
+        if self.recording:
+            self._shots.append(label)
         colours = len(img.getcolors(1 << 16) or [])
         self.check(f"screen '{label}' has content ({colours} colours)", colours >= min_colours)
         return img
@@ -120,7 +145,24 @@ class PortTest:
         self.check("X quits (AMIGA3DO: exit)",
                    self.emu.run_until_log("AMIGA3DO: exit", max_frames, since=c), self.log_tail())
 
+    def _write_walkthrough(self):
+        from . import walkthrough as wt
+        if self.failures:
+            print("  not writing the walkthrough: the test failed")
+            return
+        shots = self.dir / "screenshots"
+        shots.mkdir(exist_ok=True)
+        for label in self._shots:
+            shutil.copy(self.dir / "build" / f"test-{label}.png", shots / f"{label}.png")
+        rec = wt.Recorder(self.emu, self.name)
+        rec.steps = self._steps
+        wt.write_walkthrough_md(self.name, self._shots)
+        rec.finish("AMIGA3DO: exit")
+        print(f"  recorded {len(self._steps)} steps, end frame {self.emu.frame_count}")
+
     def finish(self):
+        if self.recording:
+            self._write_walkthrough()
         self.emu.close()
         print(f"{'FAIL' if self.failures else 'PASS'}: {self.name} ({len(self.failures)} failure(s))")
         sys.exit(1 if self.failures else 0)

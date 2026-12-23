@@ -259,6 +259,9 @@ class Emulator:
         self.on_audio = None                   # optional callable(bytes)
         self.ports = [PortInput(), PortInput()]
         self.frame_count = 0                   # completed frames (VBLs)
+        self.frame_hook = None                 # called after every completed frame
+        self.stop_filter = None                # stop info -> False: resume (conditional breakpoints)
+        self.mutate_hook = None                # called when the host changes guest state
         self.debug_log = []                    # list[str] of complete lines
         self._debug_partial = ""
         self.core_log: list[str] = []
@@ -331,6 +334,14 @@ class Emulator:
                 L.tdo_prof_enable.argtypes = [C.c_uint32]
                 L.tdo_prof_read.argtypes = [C.POINTER(C.c_uint32), C.c_uint32]
                 L.tdo_prof_read.restype = C.c_uint32
+            if L.tdo_version() >= 4:
+                L.tdo_hw_peek.argtypes = [C.c_uint32, C.POINTER(C.c_uint32)]
+                L.tdo_hw_peek.restype = C.c_int
+                L.tdo_hw_vdl.argtypes = [C.POINTER(C.c_uint32)]
+                L.tdo_insn_enable.argtypes = [C.c_int]
+                L.tdo_insn_count.restype = C.c_uint64
+                L.tdo_insn_set.argtypes = [C.c_uint64]
+                L.tdo_insn_stop_at.argtypes = [C.c_uint64]
 
     def _setup_callbacks(self):
         env = ENV_CB(self._env)
@@ -503,6 +514,7 @@ class Emulator:
         """Power-cycle: tear the core down completely and boot `game_path`
         (default: the current disc). Clears RAM, breakpoints and harness state."""
         path = str(game_path or self.game_path)
+        self._mutated()
         if self.game_path:
             self.lib.retro_unload_game()
         self.lib.retro_deinit()
@@ -523,6 +535,7 @@ class Emulator:
         return self.load(path)
 
     def reset(self):
+        self._mutated()
         self.lib.retro_reset()
 
     def close(self):
@@ -550,6 +563,7 @@ class Emulator:
         return self.av_info.timing.sample_rate or 44100.0
 
     def set_option(self, key: str, value: str):
+        self._mutated()
         self.options[key] = value
         self._options_dirty = True
 
@@ -566,10 +580,22 @@ class Emulator:
             if self.has_harness:
                 self._pump_debug()
                 if self.lib.tdo_frame_count() == before:   # stopped mid-frame
+                    if self.stop_filter and self.halted and not self.stop_filter(self.stop_info()):
+                        self.lib.tdo_dbg_continue()
+                        continue
                     return done
             done += 1
-            self.frame_count += 1
+            self._frame_done()
         return done
+
+    def _frame_done(self):
+        self.frame_count += 1
+        if self.frame_hook:
+            self.frame_hook()
+
+    def _mutated(self):
+        if self.mutate_hook:
+            self.mutate_hook()
 
     def log_cursor(self) -> int:
         """Index to pass as `since=` to only consider output after this point."""
@@ -640,6 +666,9 @@ class Emulator:
         buf = C.create_string_buffer(data, len(data))
         if not self.lib.retro_unserialize(buf, len(data)):
             raise RuntimeError("unserialize failed")
+        if self.has_harness and self.lib.tdo_version() >= 4:
+            self.lib.tdo_state_loaded()           # drop a halt / half-run frame
+        self._mutated()
 
     # ------------------------------------------------------------ harness API
     def _need_harness(self):
@@ -684,6 +713,7 @@ class Emulator:
 
     def write_mem(self, addr: int, data: bytes) -> int:
         self._need_harness()
+        self._mutated()
         return self.lib.tdo_mem_write(addr, data, len(data))
 
     def read_u32(self, addr: int) -> int:
@@ -802,8 +832,11 @@ def _stepi(self, count: int = 1) -> dict:
         self.lib.tdo_dbg_step()
         guard = 0
         while not self.lib.tdo_dbg_halted():
+            before = self.lib.tdo_frame_count()
             self.lib.retro_run()
             self._pump_debug()
+            if self.lib.tdo_frame_count() != before:
+                self._frame_done()
             guard += 1
             if guard > 4:     # step always lands within a frame; be safe
                 break
@@ -827,6 +860,7 @@ def _set_reg(self, name_or_index, value: int):
     names = {f"r{i}": i for i in range(16)}
     names.update(sp=13, lr=14, pc=15, cpsr=16, fp=11, ip=12)
     n = names[name_or_index] if isinstance(name_or_index, str) else int(name_or_index)
+    self._mutated()
     self.lib.tdo_set_reg(n, value & 0xFFFFFFFF)
 
 
@@ -865,6 +899,40 @@ def _prof_samples(self, max_entries: int = 65536) -> list[tuple[int, int]]:
     return [(out[2 * i], out[2 * i + 1]) for i in range(n)]
 
 
+def _hw_peek(self, addr: int) -> int | None:
+    """MADAM / CLIO register read without side effects; None when the core cannot."""
+    if not (self.has_harness and self.lib.tdo_version() >= 4):
+        return None
+    out = C.c_uint32()
+    return out.value if self.lib.tdo_hw_peek(addr, C.byref(out)) else None
+
+
+def _hw_vdl(self) -> dict | None:
+    """The display-list pointers the video processor is using; None when the core cannot."""
+    if not (self.has_harness and self.lib.tdo_version() >= 4):
+        return None
+    out = (C.c_uint32 * 4)()
+    self.lib.tdo_hw_vdl(out)
+    return dict(zip(("head", "current", "bitmap", "prev_bitmap"), out))
+
+
+def _has_insn_count(self) -> bool:
+    return bool(self.has_harness and self.lib.tdo_version() >= 4)
+
+
+def _insn_call(self, name, *args):
+    if not self.has_insn_count:
+        raise RuntimeError("core lacks the instruction counter (rebuild: ./scripts/build-emulator.sh)")
+    return getattr(self.lib, name)(*args)
+
+
+Emulator.has_insn_count = property(_has_insn_count)
+Emulator.insn_count_enable = lambda self, on=True: _insn_call(self, "tdo_insn_enable", int(on))
+Emulator.insn_count = lambda self: _insn_call(self, "tdo_insn_count")
+Emulator.set_insn_count = lambda self, n: _insn_call(self, "tdo_insn_set", n)
+Emulator.stop_at_insn = lambda self, n: _insn_call(self, "tdo_insn_stop_at", n)
+Emulator.hw_peek = _hw_peek
+Emulator.hw_vdl = _hw_vdl
 Emulator.prof_enable = _prof_enable
 Emulator.prof_samples = _prof_samples
 Emulator.halted = property(_halted)

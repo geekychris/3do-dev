@@ -483,6 +483,168 @@ def emu_disasm(location: str = "pc", count: int = 16) -> str:
 
 
 @server.tool()
+def disasm_range(project: str = "", file: str = "", load: int = 0, addr: str = "", count: int = 64) -> str:
+    """Whole-image ARM listing of a built project (AIF + .sym) or a repo file: labels, code/data split
+    (manual > executed trace > static descent), xref counts. addr: address, label or 'entry'."""
+    from . import disasm
+    d = disasm.api_range(project or None, file or None, load, addr or None, count)
+    rows = [f"{l['addr']:08x}  {l['bytes']:<16} {('<' + l['label'] + '>') if l['label'] else '':<18} "
+            f"{l['text']}" + (f"   ; {l['comment']}" if l['comment'] else "") for l in d["lines"]]
+    return _j({"stats": d["stats"], "warnings": d["warnings"]}) + "\n" + "\n".join(rows)
+
+
+@server.tool()
+def disasm_xrefs(project: str, addr: str) -> str:
+    """Cross references (bl, b, ldr literal, pointer) to an address in a project image."""
+    from . import disasm
+    return _j(disasm.api_xrefs(project, None, 0, addr))
+
+
+@server.tool()
+def disasm_annotate(project: str, addr: str = "", label: str | None = None, comment: str | None = None,
+                    region_start: str = "", region_end: str = "", region_type: str = "") -> str:
+    """Save a label / comment at addr, or a manual region (type code|data|text|words|bytes) in
+    projects/<project>/disasm.json. Empty label/comment removes it."""
+    from . import disasm
+    region = {"start": region_start, "end": region_end, "type": region_type} if region_type else None
+    return _j(disasm.api_annotate(project, addr or None, label, comment, region))
+
+
+@server.tool()
+def disasm_export(project: str) -> str:
+    """Export a project image as armasm source (byte-identical round trip checked)."""
+    from . import disasm
+    d = disasm.api_export(project)
+    return f"; roundtrip_ok={d['roundtrip_ok']}\n" + d["text"]
+
+
+@server.tool()
+def disasm_coverage(project: str, action: str = "status", frames: int = 300) -> str:
+    """Executed-code coverage for the disassembler. action=capture runs FRAMES frames of the
+    current session (sampled PCs); status | clear work without a session."""
+    from . import disasm
+    if action == "capture":
+        return _j(_call("coverage", action="capture", frames=frames, project=project))
+    return _j(disasm.api_coverage(project, action))
+
+
+@server.tool()
+def emu_step_over(max_frames: int = 600) -> str:
+    """Step over a call (BL / MOV lr,pc idiom); other instructions single-step. Halts afterwards."""
+    return _j(_call("step_over", max_frames=max_frames))
+
+
+@server.tool()
+def emu_step_out(max_frames: int = 600) -> str:
+    """Run until the current function returns to its caller (recursion-safe), then halt."""
+    return _j(_call("step_out", max_frames=max_frames))
+
+
+@server.tool()
+def emu_step_line(mode: str = "over", max_frames: int = 600) -> str:
+    """Step to the next C source line (mode 'over' or 'into'); needs a build with DWARF."""
+    return _j(_call("step_line", mode=mode, max_frames=max_frames))
+
+
+@server.tool()
+def emu_run_to(location: str = "", file: str = "", line: int = 0, max_frames: int = 600) -> str:
+    """Run to an address/symbol, or to file:line (run to cursor)."""
+    return _j(_call("run_to", addr=location or None, file=file or None, line=line or None,
+                    max_frames=max_frames))
+
+
+@server.tool()
+def emu_break_line(file: str, line: int, cond: str = "") -> str:
+    """Breakpoint at a source line, optionally conditional (e.g. cond='r0 == 3 && counter > 10')."""
+    return _j(_call("break_line", file=file, line=line, cond=cond or None))
+
+
+@server.tool()
+def emu_break_if(location: str, cond: str = "") -> str:
+    """Breakpoint at an address/symbol that only stops when the expression is non-zero."""
+    return _j(_call("break_if", addr=location, cond=cond or None))
+
+
+@server.tool()
+def emu_watch_ex(location: str, length: int = 4, mode: str = "write", value: str = "") -> str:
+    """Watchpoint (write|read|access) with an optional value filter: stops only when the word equals value."""
+    return _j(_call("watch_ex", addr=location, length=length, mode=mode, value=value or None))
+
+
+@server.tool()
+def emu_watch_expr(expr: str, remove: bool = False) -> str:
+    """Add/remove a watch expression (registers, symbols, byte()/half()/word(), * deref, C operators)."""
+    return _j(_call("watch_expr", expr=expr, remove=remove))
+
+
+@server.tool()
+def emu_debug_info() -> str:
+    """Diagnostics for source-level debugging: DWARF parse status/errors, function and line counts, line at pc."""
+    return _j(_call("debug_info"))
+
+
+@server.tool()
+def emu_debug_state(stack_words: int = 16) -> str:
+    """One call: registers, source position, call stack (best effort), stack words, watches, breakpoints."""
+    return _j(_call("debug_state", stack_words=stack_words))
+
+
+@server.tool()
+def emu_hw_inspect(chip: str = "clio") -> str:
+    """Decode hardware registers: chip = madam | clio | timers | irq | vdl."""
+    return _j(_call("hw_inspect", chip=chip))
+
+
+@server.tool()
+def emu_rewind_enable(every: int = 5, max_mb: float = 128, enable: bool = True) -> str:
+    """Record deterministic snapshots every N frames, however the emulator is advanced, so you can step backwards."""
+    return _j(_call("rewind_enable", every=every, max_mb=max_mb, enable=enable))
+
+
+@server.tool()
+def emu_rewind_run(frames: int = 60) -> str:
+    """Resume and advance N frames (stops at breakpoints). Needs emu_rewind_enable."""
+    return _j(_call("rewind_run", frames=frames))
+
+
+@server.tool()
+def emu_rewind(unit: str = "frame", count: int = 1) -> str:
+    """Reverse-step: go back count frames (unit='frame') or instructions (unit='insn'), and stay halted there."""
+    return _j(_call("rewind", unit=unit, count=count))
+
+
+@server.tool()
+def emu_rewind_status() -> str:
+    """Rewind recorder state (snapshots, memory, whether instruction reverse is available)."""
+    return _j(_call("rewind_status"))
+
+
+@server.tool()
+def walkthrough_list() -> str:
+    """Games with a recorded walkthrough (captioned replayable input script) and the games still missing one."""
+    from . import walkthrough
+    have = walkthrough.games_with_walkthroughs()
+    return _j({"games": [walkthrough.info(g) for g in have],
+               "missing": [g for g in walkthrough.games_in_docs() if g not in have]})
+
+
+@server.tool()
+def walkthrough_play(game: str, check: bool = False) -> str:
+    """Replay a game's walkthrough. check=True runs it headless in a subprocess and returns pass/fail;
+    otherwise opens a window session and plays it with captions."""
+    import sys
+    from . import walkthrough
+    walkthrough.iso_path(game, walkthrough.load(game))
+    args = [sys.executable, "-m", "tdo.cli", "walkthrough", game] + (["--check"] if check else [])
+    if check:
+        r = subprocess.run(args, cwd=str(ROOT), capture_output=True, text=True, timeout=1800)
+        return _j({"exit": r.returncode, "output": (r.stdout + r.stderr)[-2000:]})
+    subprocess.Popen(args, cwd=str(ROOT), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     start_new_session=True)
+    return _j({"started": game})
+
+
+@server.tool()
 def emu_symbols(pattern: str = ".", limit: int = 50) -> str:
     """Search the program's symbols (regex) with runtime addresses."""
     return _j(_call("symbols", pattern=pattern, limit=limit))

@@ -309,6 +309,14 @@ def cmd_devbench(a):
     return 0
 
 
+def cmd_walkthrough(a):
+    from . import walkthrough
+    argv = list(a.game or []) + (["--check"] if a.check else []) + \
+           (["--headless"] if a.headless else []) + (["--index"] if a.index else []) + \
+           (["--record"] if a.record else [])
+    return walkthrough.main(argv)
+
+
 def cmd_mcp(a):
     from .mcp_server import main as mcp_main
     mcp_main()
@@ -410,11 +418,19 @@ def main(argv=None):
     s.add_argument("--open", action="store_true", help="open the UI in a browser")
     s.set_defaults(fn=cmd_devbench)
 
+    s = sub.add_parser("walkthrough", help="replay a game's captioned walkthrough (--check: headless assert)")
+    s.add_argument("game", nargs="*", help="GAME, or `record GAME` (one-off recording)")
+    s.add_argument("--check", action="store_true")
+    s.add_argument("--headless", action="store_true")
+    s.add_argument("--index", action="store_true", help="regenerate docs/WALKTHROUGHS.md")
+    s.add_argument("--record", action="store_true", help="re-record GAME from its record script or test.py")
+    s.set_defaults(fn=cmd_walkthrough)
+
     s = sub.add_parser("mcp", help="run the MCP server on stdio")
     s.set_defaults(fn=cmd_mcp)
 
     a = p.parse_args(argv)
-    if getattr(a, "game", None) and a.fn not in (cmd_run, cmd_serve, cmd_gdb):
+    if getattr(a, "game", None) and a.fn not in (cmd_run, cmd_serve, cmd_gdb, cmd_walkthrough):
         a.game = _game(a.game)
     sys.exit(a.fn(a))
 

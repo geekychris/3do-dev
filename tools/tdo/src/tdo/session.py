@@ -158,6 +158,7 @@ class Session:
         if not keep_debug:
             self.breakpoints.clear()
             self.watchpoints.clear()
+            self.ctl.forget_program()
 
     def reboot(self, iso: str | None = None):
         if iso:

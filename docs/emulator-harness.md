@@ -138,3 +138,15 @@ s.close(stop=True)
 
 `tools/tdo/tests/test_remote.py` exercises all of this end to end (run by
 `./3do selftest`).
+
+
+## Harness v4 (debugger)
+
+| export | used by |
+|---|---|
+| `tdo_hw_peek(addr, &out)`, `tdo_hw_vdl(out[4])` | `hw_inspect`: side-effect-free MADAM/CLIO reads, VDL pointers |
+| `tdo_insn_enable/count/set/stop_at` | instruction-level reverse (`rewind unit=insn`) |
+| `tdo_state_loaded()` | called after `retro_unserialize`: drops a halt or half-run frame |
+
+A core built before v4 still works: hardware inspectors answer "unavailable" and only frame reverse is
+offered. Rebuild with `./scripts/build-emulator.sh`. Exact executed-PC coverage is still not provided.

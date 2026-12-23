@@ -283,6 +283,7 @@ at the top of `tools/tdo/src/tdo/osinspect.py`.
 Everything is JSON. Errors use real status codes with `{"error": "..."}`:
 400 for bad arguments, 404 for an unknown session or command, 409 when a command fails,
 422 when a build or test fails.
+A foreign `Host` header or a cross-origin write gets 403 (see [DEBUGGER.md](DEBUGGER.md#access-rules)).
 
 | Method | Path | |
 |---|---|---|
@@ -296,7 +297,7 @@ Everything is JSON. Errors use real status codes with `{"error": "..."}`:
 | POST | `/api/sessions` | start one: `{"target": "demo", "window": false, "mode": "paused", "bios": "panafz10.bin"}` |
 | POST | `/api/sessions/{pid}/select` | make it the current session |
 | DELETE | `/api/sessions/{pid}` | stop it |
-| GET / POST | `/api/sessions/{pid}/cmd/{command}` | run any session command, with args as query params or a JSON body |
+| GET / POST | `/api/sessions/{pid}/cmd/{command}` | run any session command, with args as query params or a JSON body (debugger commands that change state are POST-only) |
 | GET / POST | `/api/cmd/{command}` | same, on the current session |
 | GET | `/api/sessions/{pid}/screen.png?scale=2`, `/api/screen.png` | current frame |
 | GET | `/api/events?session={pid}` | SSE: `status` (twice a second), `log`, `stop`, `run`, `crash`, `event` |
@@ -331,6 +332,19 @@ pid = requests.post(f"{B}/sessions", json={"target": "rock_blaster"}).json()["pi
 requests.post(f"{B}/cmd/run_until", json={"text": "AMIGA3DO: frame=250"})
 print(requests.get(f"{B}/cmd/os_memory", params={"per_page": "false"}).json())
 ```
+
+## Disassembler
+
+`/disasm` and `/api/disasm/{range,xrefs,annotate,export,coverage}` list a built project's whole
+image with labels, code/data split and cross references; see [DISASSEMBLER.md](DISASSEMBLER.md).
+
+## Debugger and walkthroughs
+
+`/debug` is the source-level debugger page (run/pause/step/over/out/line, run to cursor, gutter breakpoints,
+conditions, watchpoints, watch expressions, registers, call stack, memory, hardware, reverse frame):
+[DEBUGGER.md](DEBUGGER.md). The Projects table has a **Watch walkthrough** button for games with a recorded
+walkthrough ([WALKTHROUGHS.md](WALKTHROUGHS.md)): it opens a window and replays the input script at 3DO speed,
+showing each caption on the window (session command `caption`, POST only) before its buttons are pressed.
 
 ## MCP
 

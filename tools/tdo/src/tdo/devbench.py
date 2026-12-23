@@ -23,6 +23,9 @@ session can do (67+ commands) as REST:
     GET  /api/artifact?path=build/x.gif      a generated file under build/
     /mcp                                     the MCP server (streamable HTTP)
 
+Requests with a foreign Host header and cross-origin writes are refused (websec.py); commands that
+change debugger state are POST-only.
+
 Errors use real HTTP status codes with {"error": "..."} bodies.
 """
 from __future__ import annotations
@@ -199,7 +202,8 @@ async def projects(request: Request):
                     arcade[k.strip()] = v.strip()
             out.append({"name": d.name, "iso": str(isos[0].relative_to(ROOT)) if isos else None,
                         "built": isos[0].stat().st_mtime if isos else None,
-                        "title": arcade.get("title"), "test": (d / "test.py").exists()})
+                        "title": arcade.get("title"), "test": (d / "test.py").exists(),
+                        "walkthrough": (d / "walkthrough.inputs").exists()})
     return ok({"projects": out})
 
 
@@ -278,7 +282,14 @@ async def select(request: Request):
     return ok({"current": pid})
 
 
+# debugger commands that change state: POST only (GET -> 405)
+POST_ONLY = {"step_over", "step_out", "step_line", "run_to", "break_line", "break_if", "watch_ex",
+             "watch_expr", "coverage", "rewind_enable", "rewind_run", "rewind", "caption"}
+
+
 async def run_cmd(request: Request):
+    if request.method != "POST" and request.path_params["command"] in POST_ONLY:
+        return err(f"{request.path_params['command']} changes state: use POST", 405)
     pid = request.path_params.get("pid")
     pid = int(pid) if pid else (int(request.query_params["session"]) if "session" in request.query_params else None)
     try:
@@ -363,7 +374,84 @@ async def favicon(request: Request):
     return Response(svg, media_type="image/svg+xml")
 
 
+def _disasm_api(fn):
+    """Wrap a disasm.api_* call: validation errors -> 400, missing build -> 404."""
+    async def h(request: Request):
+        from . import disasm
+        try:
+            args = await args_of(request)
+            if request.method != "POST" and fn is disasm.api_coverage and args.get("action", "status") != "status":
+                return err("changing coverage needs POST", 405)
+            return ok(await run_in_threadpool(lambda: fn(**args)))
+        except disasm.DisasmError as ex:
+            return err(str(ex), 404 if "LaunchMe" in str(ex) else 400)
+        except (TypeError, ValueError) as ex:
+            return err(str(ex), 400)
+    return h
+
+
+def _disasm_routes():
+    from . import disasm
+    return [
+        Route("/api/disasm/range", _disasm_api(disasm.api_range)),
+        Route("/api/disasm/xrefs", _disasm_api(disasm.api_xrefs)),
+        Route("/api/disasm/annotate", _disasm_api(disasm.api_annotate), methods=["POST"]),
+        Route("/api/disasm/export", _disasm_api(disasm.api_export)),
+        Route("/api/disasm/coverage", _disasm_api(disasm.api_coverage), methods=["GET", "POST"]),
+    ]
+
+
+async def disasm_page(request: Request):
+    return FileResponse(WEB / "disasm.html")
+
+
+async def debug_page(request: Request):
+    return FileResponse(WEB / "debug.html")
+
+
+async def walkthroughs(request: Request):
+    from . import walkthrough
+    have = walkthrough.games_with_walkthroughs()
+    return ok({"games": [walkthrough.info(g) for g in have], "expected": walkthrough.games_in_docs()})
+
+
+async def walkthrough_one(request: Request):
+    from . import walkthrough
+    g = request.path_params["game"]
+    try:
+        info = walkthrough.info(g)
+        md = walkthrough.project_dir(g) / "WALKTHROUGH.md"
+        info["markdown"] = md.read_text() if md.is_file() else None
+        return ok(info)
+    except walkthrough.WalkthroughError as ex:
+        return err(str(ex), 404 if "no " in str(ex) else 400)
+
+
+async def walkthrough_play(request: Request):
+    """Watch walkthrough: open a window session and replay the captioned script in it."""
+    import sys
+    from . import walkthrough
+    g = request.path_params["game"]
+    try:
+        doc = walkthrough.load(g)
+    except walkthrough.WalkthroughError as ex:
+        return err(str(ex), 404 if "no " in str(ex) else 400)
+    try:
+        walkthrough.iso_path(g, doc)      # the child's output is discarded: fail here, visibly
+    except walkthrough.WalkthroughError as ex:
+        return err(str(ex), 409)
+    subprocess.Popen([sys.executable, "-m", "tdo.cli", "walkthrough", g], cwd=str(ROOT),
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    return ok({"started": g})
+
+
 ROUTES = [
+    Route("/api/walkthroughs", walkthroughs),
+    Route("/api/walkthroughs/{game}", walkthrough_one),
+    Route("/api/walkthroughs/{game}/play", walkthrough_play, methods=["POST"]),
+    Route("/disasm", disasm_page),
+    Route("/debug", debug_page),
+    *_disasm_routes(),
     Route("/", index),
     Route("/favicon.ico", favicon),
     Route("/api/health", health),
@@ -385,11 +473,13 @@ ROUTES = [
 ]
 
 
-def make_app():
+def make_app(bind_host: str = "127.0.0.1"):
     """Our REST routes on the MCP server's Starlette app (keeps its lifespan for /mcp)."""
     from .mcp_server import server as mcp
+    from .websec import Guard
     app = mcp.streamable_http_app(streamable_http_path="/mcp")
     app.router.routes[0:0] = ROUTES
+    app.add_middleware(Guard, bind_host=bind_host)      # covers /mcp too
     return app
 
 
@@ -399,4 +489,4 @@ def main(port: int = 3330, host: str = "127.0.0.1", open_browser: bool = False):
     print(f"3DO DevBench on {url}  (REST /api, events /api/events, MCP /mcp)", flush=True)
     if open_browser:
         threading.Timer(1.0, lambda: os.system(f"open {url} >/dev/null 2>&1 || xdg-open {url} >/dev/null 2>&1")).start()
-    uvicorn.run(make_app(), host=host, port=port, log_level="warning")
+    uvicorn.run(make_app(host), host=host, port=port, log_level="warning")

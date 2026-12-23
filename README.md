@@ -215,6 +215,10 @@ so any language or agent harness can drive the emulator. Reference:
 
 ## DevBench: web UI, REST API, OS introspection
 
+Also: source-level debugger page `/debug` ([docs/DEBUGGER.md](docs/DEBUGGER.md)), whole-memory ARM disassembler
+`/disasm` with armasm export ([docs/DISASSEMBLER.md](docs/DISASSEMBLER.md)) and replayable game walkthroughs
+([docs/WALKTHROUGHS.md](docs/WALKTHROUGHS.md)).
+
 ```sh
 ./3do devbench --open        # http://127.0.0.1:3330/
 ```
