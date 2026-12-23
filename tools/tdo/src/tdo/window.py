@@ -95,6 +95,7 @@ class Window:
         self.osd, self.osd_until = "", 0.0
         self.caption, self.caption_until = "", 0.0
         self.last_render = 0.0
+        self.last_frame = None
         self.dev = None
         if audio:
             try:
@@ -181,10 +182,14 @@ class Window:
 
     def render(self):
         now = time.time()
-        if now - self.last_render < 1 / 60:
-            return
-        self.last_render = now
         pg, emu = self.pg, self.s.emu
+        frame_no = emu.frame_count
+        # a paused session only moves when told to (walkthrough replay, frame advance): never drop
+        # one of those frames, even though they can arrive a hair under 1/60 s apart
+        stepped = self.s.mode == "paused" and frame_no != self.last_frame
+        if not stepped and now - self.last_render < 1 / 60:
+            return
+        self.last_render, self.last_frame = now, frame_no
         f = emu.frame()
         if f:
             surf = pg.image.frombuffer(f.rgb, (f.width, f.height), "RGB")

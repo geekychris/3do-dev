@@ -21,7 +21,7 @@ def main(emu_factory=Emulator, iso=ISO, out=None, shots=None, write_md=True):
         if not emu.run_until_log("hello: ready", 1500):
             print("FAIL: hello never reached 'hello: ready'")
             return 1
-        rec = walkthrough.Recorder(emu, "hello")
+        rec = walkthrough.Recorder(emu, "hello", screens=True)
         rec.wait(30)  # main loop must be running: DoControlPad only reports new presses
         c = emu.log_cursor()
         rec.press("A", caption="Press A: the program logs the press and redraws", frames=6)

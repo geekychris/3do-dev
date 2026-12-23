@@ -1,3 +1,4 @@
+import hashlib
 import json
 import tempfile
 import unittest
@@ -83,6 +84,86 @@ class ReplayTest(unittest.TestCase):
     def test_invalid_doc_raises(self):
         with self.assertRaises(wt.WalkthroughError):
             wt.replay(FakeDriver(), doc(version=9))
+
+
+class ScreenEmu:
+    """Fake emulator whose picture depends on the frame number."""
+    frame_count = 0
+
+    def step(self, n): self.frame_count += n
+    def press(self, b, f, r, p): self.frame_count += f + r
+
+    def frame(self):
+        return mock.Mock(width=2, height=1, rgb=bytes([self.frame_count % 256]) * 6)
+
+
+def shot(frame):
+    return hashlib.sha256(b"2x1:" + bytes([frame % 256]) * 6).hexdigest()
+
+
+class ScreenDriver(FakeDriver):
+    def screen_hash(self):
+        return shot(self.f)
+
+
+def screen_doc(first=30, end=100):
+    d = doc()
+    d["steps"][0]["screen"] = shot(first)
+    d["steps"][1]["screen"] = shot(60)
+    d["end"]["screen"] = shot(end)
+    return d
+
+
+class ScreenCheckpointTest(unittest.TestCase):
+    def test_screen_checkpoints_validate(self):
+        self.assertEqual(wt.validate(doc()), [])
+        self.assertEqual(wt.validate(screen_doc()), [])
+        for bad in ("abc", "g" * 64, shot(1).upper(), 5, None):
+            d = screen_doc()
+            d["steps"][0]["screen"] = bad
+            self.assertTrue(any("screen" in e for e in wt.validate(d)), bad)
+            d = screen_doc()
+            d["end"]["screen"] = bad
+            self.assertTrue(any("screen" in e for e in wt.validate(d)), bad)
+
+    def record(self, emu, **kw):
+        with tempfile.TemporaryDirectory() as tmp:
+            r = wt.Recorder(emu, "g", **kw)
+            emu.step(30)
+            r.press("A", caption="Go")
+            return r.finish("G: done", out=Path(tmp) / "w")
+
+    def test_recorder_screens_opt_in(self):
+        d = self.record(ScreenEmu(), screens=True)
+        self.assertEqual(d["steps"][0]["screen"], shot(30))
+        self.assertEqual(d["end"]["screen"], shot(42))
+        d = self.record(ScreenEmu())
+        self.assertNotIn("screen", d["steps"][0])
+        self.assertNotIn("screen", d["end"])
+
+        class Blind(ScreenEmu):
+            def frame(self): return None
+
+        d = self.record(Blind(), screens=True)
+        self.assertNotIn("screen", d["steps"][0])
+        self.assertNotIn("screen", d["end"])
+
+    def test_replay_screen_mismatch_fails(self):
+        r = wt.replay(ScreenDriver(log_at={95: "G: done"}), screen_doc())
+        self.assertTrue(r["ok"], r)
+        for kw, frame in (({"first": 31}, 30), ({"end": 99}, 100)):
+            d = ScreenDriver(log_at={95: "G: done"})
+            r = wt.replay(d, screen_doc(**kw))
+            self.assertFalse(r["ok"], r)
+            self.assertEqual(r["error"], f"screen at frame {frame} differs from the recording")
+            self.assertEqual(r["frame"], frame)
+        r = wt.replay(FakeDriver(log_at={95: "G: done"}), screen_doc(first=31))
+        self.assertTrue(r["ok"], r)
+
+    def test_hello_has_checkpoints(self):
+        hello = wt.load("hello")
+        for part in [*hello["steps"], hello["end"]]:
+            self.assertIn("screen", part)
 
 
 class FilesTest(unittest.TestCase):

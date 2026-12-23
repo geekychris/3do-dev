@@ -6,7 +6,9 @@ A recorded game has a `WALKTHROUGH.md`, a replayable `walkthrough.inputs` (capti
 screenshots under `screenshots/`. Per-game recording is tracked in RETROKIT-25. Replay one in a window with `./3do walkthrough <game>`, or press
 **Watch walkthrough** in the DevBench Projects table: each caption is shown on the window before its buttons
 are pressed. `./3do walkthrough <game> --check` replays
-headless and asserts the recorded end log line at the recorded frame.
+headless and asserts the recorded end log line at the recorded frame. A script may also carry `screen`
+checkpoints (hashes of the picture, hello only), which the headless replay compares: after an art
+change to such a project, record it again.
 
 Record one (one-off, by a person; needs Docker, the BIOS and the built core, see `./setup.sh`):
 `./3do walkthrough record <game>` builds the ISO, records, replays the result twice to check it is
@@ -58,4 +60,4 @@ Status: 1 recorded.
 | scairy_fun | tracked in RETROKIT-25 | 0 | - |
 | terra_strike | tracked in RETROKIT-25 | 0 | - |
 | ace_pilot2 | tracked in RETROKIT-25 | 0 | - |
-| hello | [WALKTHROUGH.md](../projects/hello/WALKTHROUGH.md) | 1 | 347 |
+| hello | [WALKTHROUGH.md](../projects/hello/WALKTHROUGH.md) | 1 | 346 |
