@@ -1,3 +1,4 @@
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -8,7 +9,9 @@ try:
     from starlette.testclient import TestClient
     from tdo import devbench
     HAVE = True
-except Exception:           # starlette/httpx/mcp missing: Jenkins pod
+except Exception:           # starlette/httpx/mcp not installed (e.g. a bare system python)
+    if os.environ.get("TDO_REQUIRE_DEVBENCH"):   # set in CI, where they must be installed
+        raise
     HAVE = False
 
 

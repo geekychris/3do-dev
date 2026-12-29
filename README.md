@@ -32,6 +32,7 @@ loop that people, scripts and AI agents (Claude Code via MCP) can all drive.
 - [Working with Claude Code](#working-with-claude-code)
 - [Writing 3DO programs](#writing-3do-programs)
 - [Repository layout](#repository-layout)
+- [Run the CI checks locally](#run-the-ci-checks-locally)
 - [Documentation index](#documentation-index)
 - [Troubleshooting](#troubleshooting)
 - [Licensing and credits](#licensing-and-credits)
@@ -304,6 +305,28 @@ projects/              demo, hello, unittest – and yours
 docs/                  guides (see below)
 third_party/ bios/ .venv/ build/   created by setup, not committed
 ```
+
+## Run the CI checks locally
+
+The Jenkins `pr-check` job runs [`cloudstack.build.yaml`](cloudstack.build.yaml).
+From the repository root:
+
+```sh
+cws build run setup verify
+```
+
+Plain `cws build run` runs only `verify`, so it needs `setup` to have run once.
+Without `cws`, run the file's `setup` and then `verify` command strings in a
+shell, with `TZ=UTC` and `PYTHONDONTWRITEBYTECODE=1` exported.
+
+You need Python ≥ 3.10 with `venv` and access to a package index; Docker, the
+BIOS and the emulator are not needed. The emulator and toolchain suites show as
+skipped, each with what it is missing. After `./setup.sh`, set
+`TDO_REQUIRE_BUILT=1` to make any suite that cannot run fail instead.
+
+The GitHub workflow (`.github/workflows/ci.yml`) is separate.
+
+---
 
 ## Documentation index
 
