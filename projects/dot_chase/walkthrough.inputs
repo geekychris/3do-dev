@@ -1,0 +1,18 @@
+{
+ "version": 1,
+ "game": "dot_chase",
+ "iso": "build/dot_chase.iso",
+ "steps": [
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the game to boot", "expect": "AMIGA3DO: ready", "within": 1500},
+  {"wait": 30, "buttons": "A", "hold": 6, "caption": "Press A to start", "expect": "state=READY"},
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the ready pause to end", "expect": "state=PLAYING", "within": 400},
+  {"wait": 0, "buttons": "LEFT", "hold": 80, "caption": "Run left along the bottom corridor, eating seeds up to the hedge"},
+  {"wait": 0, "buttons": "RIGHT", "hold": 90, "caption": "Turn back to the right until fresh seeds take the score to 100", "expect": "score=100 level=1"},
+  {"wait": 0, "buttons": "UP", "hold": 60, "caption": "Steer up through the maze"},
+  {"wait": 0, "buttons": "DOWN", "hold": 60, "caption": "Steer down through the maze"},
+  {"wait": 0, "buttons": "LEFT", "hold": 60, "caption": "Steer left through the maze"},
+  {"wait": 0, "buttons": "UP", "hold": 60, "caption": "Steer up through the maze"},
+  {"wait": 0, "buttons": "X", "hold": 6, "caption": "Quit to the menu with X"}
+ ],
+ "end": {"log": "AMIGA3DO: exit", "within": 300}
+}

@@ -1,0 +1,16 @@
+{
+ "version": 1,
+ "game": "boing_pinball",
+ "iso": "build/boing_pinball.iso",
+ "steps": [
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the program to start", "expect": "AMIGA3DO: ready", "within": 1500},
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the game to finish loading", "expect": "A3D: ready", "within": 900},
+  {"wait": 600, "buttons": "A", "hold": 6, "caption": "Watch the bot on the title, then start Comet Tour", "expect": "STATE PLAY"},
+  {"wait": 76, "buttons": "A", "hold": 90, "caption": "Pull the plunger and let go"},
+  {"wait": 200, "buttons": "L", "hold": 80, "caption": "Hold the left flipper up"},
+  {"wait": 0, "buttons": "R", "hold": 80, "caption": "Hold the right flipper up"},
+  {"wait": 0, "buttons": "B", "hold": 10, "caption": "Let the bot take over"},
+  {"wait": 1276, "buttons": "X", "hold": 6, "caption": "Watch the bot play, then quit to the menu"}
+ ],
+ "end": {"log": "AMIGA3DO: exit", "within": 300}
+}

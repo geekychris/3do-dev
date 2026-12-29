@@ -1,0 +1,26 @@
+{
+ "version": 1,
+ "game": "rj_birthday",
+ "iso": "build/rj_birthday.iso",
+ "steps": [
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the game to boot", "expect": "AMIGA3DO: ready", "within": 1500},
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the party music to load", "expect": "Loaded party.mod", "within": 300},
+  {"wait": 90, "buttons": "A", "hold": 6, "caption": "Start the party", "expect": "state=1 "},
+  {"wait": 6, "buttons": "RIGHT", "hold": 40, "caption": "Walk right around the party"},
+  {"wait": 0, "buttons": "A", "hold": 6, "caption": "Press A to greet or interact with whatever is here"},
+  {"wait": 6, "buttons": "RIGHT", "hold": 40, "caption": "Walk right around the party"},
+  {"wait": 0, "buttons": "A", "hold": 6, "caption": "Press A to greet or interact with whatever is here"},
+  {"wait": 6, "buttons": "DOWN", "hold": 40, "caption": "Walk down around the party"},
+  {"wait": 0, "buttons": "A", "hold": 6, "caption": "Press A to greet or interact with whatever is here"},
+  {"wait": 6, "buttons": "LEFT", "hold": 40, "caption": "Walk left around the party"},
+  {"wait": 0, "buttons": "A", "hold": 6, "caption": "Press A to greet or interact with whatever is here"},
+  {"wait": 6, "buttons": "UP", "hold": 40, "caption": "Walk up around the party"},
+  {"wait": 0, "buttons": "A", "hold": 6, "caption": "Press A to greet or interact with whatever is here"},
+  {"wait": 6, "buttons": "RIGHT", "hold": 40, "caption": "Walk right around the party"},
+  {"wait": 0, "buttons": "A", "hold": 6, "caption": "Press A to greet or interact with whatever is here"},
+  {"wait": 6, "buttons": "X", "hold": 6, "caption": "Press X to leave the game for the credits"},
+  {"wait": 100, "buttons": "X", "hold": 6, "caption": "Press X on the credits to quit to the menu"},
+  {"wait": 100, "buttons": "X", "hold": 6, "caption": "Third X of the exit chain (the game has already quit by now)"}
+ ],
+ "end": {"log": "AMIGA3DO: exit", "within": 300}
+}

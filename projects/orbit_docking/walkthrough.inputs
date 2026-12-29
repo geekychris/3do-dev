@@ -1,0 +1,17 @@
+{
+ "version": 1,
+ "game": "orbit_docking",
+ "iso": "build/orbit_docking.iso",
+ "steps": [
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the game to boot", "expect": "AMIGA3DO: ready", "within": 1500},
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the Orbit Docking title", "expect": "A3D: ready", "within": 900},
+  {"wait": 400, "buttons": "A", "hold": 6, "caption": "Start a docking run from the title", "expect": "STATE FLY"},
+  {"wait": 76, "buttons": "RIGHT", "hold": 60, "caption": "Move the craft to the right"},
+  {"wait": 70, "buttons": "A", "hold": 60, "caption": "Thrust in towards the station"},
+  {"wait": 70, "buttons": "L", "hold": 40, "caption": "Roll left"},
+  {"wait": 70, "buttons": "B", "hold": 6, "caption": "Hand over to the autopilot", "expect": "auto=1"},
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Watch the autopilot dock", "expect": "docks=1", "within": 2600},
+  {"wait": 60, "buttons": "X", "hold": 6, "caption": "Quit to the menu with X"}
+ ],
+ "end": {"log": "AMIGA3DO: exit", "within": 300}
+}

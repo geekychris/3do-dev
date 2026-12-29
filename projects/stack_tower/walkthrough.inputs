@@ -1,0 +1,28 @@
+{
+ "version": 1,
+ "game": "stack_tower",
+ "iso": "build/stack_tower.iso",
+ "steps": [
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the game to boot", "expect": "AMIGA3DO: ready", "within": 1500},
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the Stack Tower title", "expect": "A3D: ready", "within": 900},
+  {"wait": 900, "buttons": "A", "hold": 6, "caption": "Start a marathon from the title", "expect": "STATE PLAY"},
+  {"wait": 76, "buttons": "RIGHT", "hold": 12, "caption": "Turn the tower under the piece"},
+  {"wait": 70, "buttons": "UP", "hold": 6, "caption": "Rotate the piece clockwise", "expect": "rot=1"},
+  {"wait": 76, "buttons": "B", "hold": 6, "caption": "Rotate it back", "expect": "rot=0"},
+  {"wait": 76, "buttons": "C", "hold": 6, "caption": "Hold the piece"},
+  {"wait": 76, "buttons": "RIGHT", "hold": 15, "caption": "Turn the tower right"},
+  {"wait": 6, "buttons": "A", "hold": 15, "caption": "Hard drop the piece"},
+  {"wait": 46, "buttons": "LEFT", "hold": 15, "caption": "Turn the tower left"},
+  {"wait": 6, "buttons": "A", "hold": 15, "caption": "Hard drop the piece"},
+  {"wait": 46, "buttons": "RIGHT", "hold": 15, "caption": "Turn the tower right"},
+  {"wait": 6, "buttons": "A", "hold": 15, "caption": "Hard drop the piece"},
+  {"wait": 46, "buttons": "LEFT", "hold": 15, "caption": "Turn the tower left"},
+  {"wait": 6, "buttons": "A", "hold": 15, "caption": "Hard drop the piece"},
+  {"wait": 46, "buttons": "RIGHT", "hold": 15, "caption": "Turn the tower right"},
+  {"wait": 6, "buttons": "A", "hold": 15, "caption": "Hard drop the piece"},
+  {"wait": 46, "buttons": "LEFT", "hold": 15, "caption": "Turn the tower left"},
+  {"wait": 6, "buttons": "A", "hold": 15, "caption": "Hard drop the piece"},
+  {"wait": 116, "buttons": "X", "hold": 6, "caption": "Quit to the menu with X"}
+ ],
+ "end": {"log": "AMIGA3DO: exit", "within": 300}
+}

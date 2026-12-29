@@ -1,0 +1,21 @@
+{
+ "version": 1,
+ "game": "bullion_dash",
+ "iso": "build/bullion_dash.iso",
+ "steps": [
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the game to boot", "expect": "AMIGA3DO: ready", "within": 1500},
+  {"wait": 30, "buttons": "A", "hold": 6, "caption": "Press A to start level 1", "expect": "state=PLAYING"},
+  {"wait": 6, "buttons": "L+R", "hold": 10, "caption": "Hold both shoulder buttons to give up a life and restart the level", "expect": "Gave up level 1"},
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the level to restart", "expect": "state=PLAYING", "within": 300},
+  {"wait": 30, "buttons": "LEFT", "hold": 50, "caption": "Run or climb left around level 1"},
+  {"wait": 0, "buttons": "RIGHT", "hold": 50, "caption": "Run or climb right around level 1"},
+  {"wait": 0, "buttons": "RIGHT", "hold": 50, "caption": "Run or climb right around level 1"},
+  {"wait": 0, "buttons": "LEFT", "hold": 50, "caption": "Run or climb left around level 1"},
+  {"wait": 0, "buttons": "UP", "hold": 50, "caption": "Run or climb up around level 1"},
+  {"wait": 0, "buttons": "LEFT", "hold": 50, "caption": "Run or climb left around level 1"},
+  {"wait": 0, "buttons": "B", "hold": 10, "caption": "Dig to the left"},
+  {"wait": 0, "buttons": "C", "hold": 10, "caption": "Dig to the right"},
+  {"wait": 1200, "buttons": "X", "hold": 6, "caption": "Quit to the menu with X"}
+ ],
+ "end": {"log": "AMIGA3DO: exit", "within": 300}
+}

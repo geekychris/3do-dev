@@ -1,0 +1,19 @@
+{
+ "version": 1,
+ "game": "warden_keep",
+ "iso": "build/warden_keep.iso",
+ "steps": [
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the program to start", "expect": "AMIGA3DO: ready", "within": 1500},
+  {"wait": 30, "buttons": "A", "hold": 6, "caption": "Start the game", "expect": "state=PLAYING"},
+  {"wait": 6, "buttons": "LEFT", "hold": 4, "caption": "Step left onto the first jewel"},
+  {"wait": 8, "buttons": "RIGHT", "hold": 4, "caption": "Step right towards the second jewel"},
+  {"wait": 8, "buttons": "RIGHT", "hold": 4, "caption": "Step right towards the second jewel"},
+  {"wait": 8, "buttons": "RIGHT", "hold": 4, "caption": "Step right towards the second jewel"},
+  {"wait": 8, "buttons": "RIGHT", "hold": 4, "caption": "Step right towards the second jewel"},
+  {"wait": 8, "buttons": "UP", "hold": 4, "caption": "Step up towards the third jewel"},
+  {"wait": 8, "buttons": "UP", "hold": 4, "caption": "Step up towards the third jewel"},
+  {"wait": 8, "buttons": "UP", "hold": 4, "caption": "Step up onto the last jewel and win", "expect": "state=WIN", "within": 120},
+  {"wait": 68, "buttons": "X", "hold": 6, "caption": "Quit to the menu"}
+ ],
+ "end": {"log": "AMIGA3DO: exit", "within": 300}
+}

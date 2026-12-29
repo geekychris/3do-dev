@@ -1,0 +1,18 @@
+{
+ "version": 1,
+ "game": "scairy_fun",
+ "iso": "build/scairy_fun.iso",
+ "steps": [
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the program to start", "expect": "AMIGA3DO: ready", "within": 1500},
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the game to finish loading", "expect": "A3D: ready", "within": 900},
+  {"wait": 500, "buttons": "A", "hold": 12, "caption": "Start the drive from the title", "expect": "STATE intro"},
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the route introduction to end", "expect": "STATE play", "within": 1500},
+  {"wait": 300, "buttons": "A", "hold": 12, "caption": "Let the autopilot drive for a while, then take over"},
+  {"wait": 76, "buttons": "LEFT", "hold": 90, "caption": "Steer left"},
+  {"wait": 10, "buttons": "DOWN", "hold": 120, "caption": "Brake"},
+  {"wait": 0, "buttons": "B", "hold": 12, "caption": "Change to the cockpit view", "expect": "VIEW cockpit"},
+  {"wait": 76, "buttons": "A", "hold": 12, "caption": "Ask the autopilot to take the wheel again"},
+  {"wait": 76, "buttons": "X", "hold": 20, "caption": "Quit to the menu"}
+ ],
+ "end": {"log": "AMIGA3DO: exit", "within": 300}
+}

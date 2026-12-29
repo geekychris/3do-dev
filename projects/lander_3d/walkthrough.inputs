@@ -1,0 +1,16 @@
+{
+ "version": 1,
+ "game": "lander_3d",
+ "iso": "build/lander_3d.iso",
+ "steps": [
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the game to boot", "expect": "AMIGA3DO: ready", "within": 1500},
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the Lander 3D title", "expect": "A3D: ready", "within": 900},
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Watch the autopilot fly the title's demo", "expect": "demo=1", "within": 600},
+  {"wait": 540, "buttons": "A", "hold": 6, "caption": "Start a flight from the title", "expect": "STATE PLAY"},
+  {"wait": 206, "buttons": "UP", "hold": 90, "caption": "Pitch with up"},
+  {"wait": 0, "buttons": "LEFT+A", "hold": 60, "caption": "Roll left under full thrust"},
+  {"wait": 70, "buttons": "B", "hold": 30, "caption": "Raise the steady throttle one notch", "expect": "steady=1"},
+  {"wait": 76, "buttons": "X", "hold": 6, "caption": "Quit to the menu with X"}
+ ],
+ "end": {"log": "AMIGA3DO: exit", "within": 300}
+}

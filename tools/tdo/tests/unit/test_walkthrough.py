@@ -86,6 +86,111 @@ class ReplayTest(unittest.TestCase):
             wt.replay(FakeDriver(), doc(version=9))
 
 
+def rdoc(**kw):
+    d = {"version": 1, "game": "g", "iso": "build/g.iso",
+         "steps": [{"wait": 0, "buttons": "", "hold": 1, "expect": "G: ready", "within": 500, "caption": "Boot"},
+                   {"wait": 30, "buttons": "A", "expect": "G: started", "caption": "Start"},
+                   {"wait": 6, "buttons": "X", "caption": "Quit"}],
+         "end": {"log": "G: exit", "within": 100}}
+    d.update(kw)
+    return d
+
+
+class ReactiveDriver(FakeDriver):
+    """Logs a line DELAY frames after boot and after each button press."""
+
+    def __init__(self, boot=100, replies=("G: started", "G: exit"), delay=10, **kw):
+        super().__init__(log_at={boot: "G: ready"}, **kw)
+        self.replies, self.delay = list(replies), delay
+
+    def hold(self, b, port=0):
+        super().hold(b, port)
+        self.held.append((tuple(b), port))
+        if b and self.replies:
+            line = self.replies.pop(0)
+            if line:
+                self.log_at[self.f + self.delay] = line
+
+    def log_has(self, n, since=0): return any(n in l for l in self.log[since:])
+    def log_len(self): return len(self.log)
+
+
+class RelativeSchemaTest(unittest.TestCase):
+    def errors(self, step=1, end=None, **change):
+        d = rdoc()
+        d["steps"][step].update(change)
+        if end is not None:
+            d["end"] = end
+        return wt.validate(d, "g")
+
+    def test_valid(self):
+        self.assertEqual(wt.validate(rdoc(), "g"), [])
+
+    def test_errors(self):
+        self.assertTrue(any("mix" in e for e in self.errors(frame=5)))
+        for bad in ({"wait": -1}, {"wait": True}, {"expect": ""}, {"expect": 3}, {"within": 0},
+                    {"within": 20001}, {"within": True}, {"screen": "0" * 64}):
+            self.assertTrue(self.errors(**bad), bad)
+        self.assertTrue(any("within needs expect" in e for e in self.errors(step=2, within=5)))
+        d = rdoc()
+        del d["steps"][1]["wait"]
+        self.assertTrue(any("wait" in e for e in wt.validate(d)))
+        for end in ({"log": "x"}, {"log": "x", "frame": 5}, {"log": "x", "within": -1},
+                    {"log": "x", "within": 1, "frame": 5}):
+            self.assertTrue(self.errors(end=end), end)
+        for key, value in (("expect", "x"), ("within", 5)):
+            d = doc()
+            d["steps"][0][key] = value
+            self.assertTrue(any(key in e for e in wt.validate(d)))
+        d = doc()
+        del d["steps"][0]["frame"]
+        self.assertTrue(wt.validate(d))
+
+
+class RelativeReplayTest(unittest.TestCase):
+    def test_presses_follow_the_expected_lines(self):
+        for boot in (100, 400):
+            d = ReactiveDriver(boot=boot)
+            r = wt.replay(d, rdoc())
+            self.assertTrue(r["ok"], r)
+            self.assertEqual(d.presses[0], (boot + 30, ("A",), 0))
+            self.assertEqual(d.presses[1], (boot + 30 + 10 + 6, ("X",), 0))
+            self.assertEqual(d.held[-1], ((), 0))
+            self.assertEqual([t for _, t in d.said], ["Boot", "Start", "Quit"])
+            self.assertEqual(r["end_frame"], d.f)
+
+    def test_missing_expect_fails_by_name(self):
+        d = ReactiveDriver(replies=())
+        r = wt.replay(d, rdoc())
+        self.assertFalse(r["ok"])
+        for part in ("step 1", "Start", "'G: started'"):
+            self.assertIn(part, r["error"])
+        self.assertEqual([p[1] for p in d.presses], [("A",)])
+
+    def test_a_line_from_before_the_press_does_not_count(self):
+        d = ReactiveDriver(replies=())
+        d.log_at[110] = "G: started"
+        self.assertFalse(wt.replay(d, rdoc())["ok"])
+
+    def test_missing_end_and_crash_fail(self):
+        r = wt.replay(ReactiveDriver(replies=("G: started", "")), rdoc())
+        self.assertFalse(r["ok"])
+        self.assertIn("not seen", r["error"])
+        r = wt.replay(ReactiveDriver(crash_at=120), rdoc())
+        self.assertFalse(r["ok"])
+        self.assertIn("crash", r["error"])
+
+
+class CrashLineTest(unittest.TestCase):
+    def test_game_status_lines_are_not_crashes(self):
+        emu = mock.Mock()
+        emu.debug_log = ["A3D: st state=1 docks=0 crashes=0", "STATE state=CRASHING", "CRASH lives=2"]
+        self.assertEqual(wt.EmuDriver(emu).crashes(), [])
+        for line in ("Data abort at 0x10", "Prefetch abort", "undefined instruction", "Unhandled exception"):
+            emu.debug_log = [line]
+            self.assertEqual(wt.EmuDriver(emu).crashes(), [line])
+
+
 class ScreenEmu:
     """Fake emulator whose picture depends on the frame number."""
     frame_count = 0
@@ -187,7 +292,7 @@ class FilesTest(unittest.TestCase):
         self.assertEqual(wt.load("g")["end"]["frame"], 100)
         self.assertEqual(wt.info("g")["steps"], 2)
         self.assertEqual(wt.games_in_docs(), ["rock_blaster", "g"])
-        self.assertIn("tracked in RETROKIT-25", wt.index_markdown())
+        self.assertIn("no walkthrough yet", wt.index_markdown())
 
     def test_bad_names_and_files(self):
         with self.assertRaises(wt.WalkthroughError):
@@ -213,6 +318,32 @@ class FilesTest(unittest.TestCase):
         self.assertEqual(d["steps"][0], {"frame": 30, "buttons": "A+UP", "hold": 6, "port": 0, "caption": "Go"})
         self.assertEqual(d["end"]["frame"], 42)
         self.assertEqual(wt.load("g")["steps"][0]["caption"], "Go")
+
+
+class RelativeFilesTest(FilesTest):
+    def test_info_index_and_no_overwrite(self):
+        d = self.root / "projects" / "g"
+        (d / "walkthrough.inputs").write_text(json.dumps(rdoc()))
+        self.assertIsNone(wt.info("g")["end_frame"])
+        self.assertIn("| 3 | - |", wt.index_markdown())
+        (d / "WALKTHROUGH.md").write_text("by hand\n")
+        wt.write_walkthrough_md("g", ["title"])
+        self.assertEqual((d / "WALKTHROUGH.md").read_text(), "by hand\n")
+
+
+class BiosDirTest(unittest.TestCase):
+    def test_env_overrides_bios_directory(self):
+        import os
+        from tdo import core
+        with mock.patch.dict(os.environ):
+            for empty in (None, ""):
+                os.environ.pop("TDO_BIOS_DIR", None)
+                if empty is not None:
+                    os.environ["TDO_BIOS_DIR"] = empty
+                self.assertEqual(core.default_system_dir(), core.repo_root() / "bios")
+            with tempfile.TemporaryDirectory() as tmp:
+                os.environ["TDO_BIOS_DIR"] = tmp
+                self.assertEqual(core.default_system_dir(), Path(tmp).resolve())
 
 
 class ReplayTestScriptStrictTest(unittest.TestCase):

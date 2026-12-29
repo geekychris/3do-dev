@@ -1,0 +1,21 @@
+{
+ "version": 1,
+ "game": "planet_chomp",
+ "iso": "build/planet_chomp.iso",
+ "steps": [
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the game to boot", "expect": "AMIGA3DO: ready", "within": 1500},
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the planet's maze to be built", "expect": "ready cells=486", "within": 600},
+  {"wait": 60, "buttons": "A", "hold": 6, "caption": "Start a game from the title", "expect": "state=1 "},
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait through READY", "expect": "state=2 ", "within": 400},
+  {"wait": 0, "buttons": "RIGHT", "hold": 70, "caption": "Steer right and eat crumbs"},
+  {"wait": 0, "buttons": "UP", "hold": 70, "caption": "Steer up and eat crumbs"},
+  {"wait": 0, "buttons": "LEFT", "hold": 70, "caption": "Steer left and eat crumbs"},
+  {"wait": 0, "buttons": "UP", "hold": 70, "caption": "Steer up and eat crumbs"},
+  {"wait": 0, "buttons": "RIGHT", "hold": 70, "caption": "Steer right and eat crumbs"},
+  {"wait": 0, "buttons": "DOWN", "hold": 70, "caption": "Steer down and eat crumbs"},
+  {"wait": 0, "buttons": "LEFT", "hold": 70, "caption": "Steer left and eat crumbs"},
+  {"wait": 0, "buttons": "UP", "hold": 70, "caption": "Steer up and eat crumbs"},
+  {"wait": 6, "buttons": "X", "hold": 6, "caption": "Press X to quit to the menu"}
+ ],
+ "end": {"log": "AMIGA3DO: exit", "within": 300}
+}

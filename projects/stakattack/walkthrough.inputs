@@ -1,0 +1,20 @@
+{
+ "version": 1,
+ "game": "stakattack",
+ "iso": "build/stakattack.iso",
+ "steps": [
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the game to boot", "expect": "AMIGA3DO: ready", "within": 1500},
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the music to load from the disc", "expect": "loaded stakattack.mod", "within": 900},
+  {"wait": 30, "buttons": "A", "hold": 6, "caption": "Press A to start", "expect": "state=PLAYING"},
+  {"wait": 6, "buttons": "LEFT", "hold": 60, "caption": "Slide the first piece to the left"},
+  {"wait": 0, "buttons": "B", "hold": 6, "caption": "Hard-drop piece 1 of 6"},
+  {"wait": 6, "buttons": "B", "hold": 6, "caption": "Hard-drop piece 2 of 6"},
+  {"wait": 6, "buttons": "B", "hold": 6, "caption": "Hard-drop piece 3 of 6"},
+  {"wait": 6, "buttons": "B", "hold": 6, "caption": "Hard-drop piece 4 of 6"},
+  {"wait": 6, "buttons": "B", "hold": 6, "caption": "Hard-drop piece 5 of 6"},
+  {"wait": 6, "buttons": "B", "hold": 6, "caption": "Hard-drop piece 6 of 6"},
+  {"wait": 6, "buttons": "", "hold": 1, "caption": "Stop pressing and let the pieces fall until the stack tops out", "expect": "state=GAMEOVER", "within": 12000},
+  {"wait": 30, "buttons": "X", "hold": 6, "caption": "Quit to the menu with X"}
+ ],
+ "end": {"log": "AMIGA3DO: exit", "within": 300}
+}

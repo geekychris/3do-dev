@@ -169,7 +169,9 @@ def default_core_path() -> Path:
 
 
 def default_system_dir() -> Path:
-    return repo_root() / "bios"
+    """The directory holding the BIOS: TDO_BIOS_DIR when set, else bios/."""
+    env = os.environ.get("TDO_BIOS_DIR")
+    return Path(env).resolve() if env else repo_root() / "bios"
 
 
 # ---------------------------------------------------------------- emulator

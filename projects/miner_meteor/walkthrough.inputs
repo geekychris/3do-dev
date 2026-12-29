@@ -1,0 +1,20 @@
+{
+ "version": 1,
+ "game": "miner_meteor",
+ "iso": "build/miner_meteor.iso",
+ "steps": [
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the program to start", "expect": "AMIGA3DO: ready", "within": 1500},
+  {"wait": 30, "buttons": "C", "hold": 6, "caption": "Start the recorded demo from the title", "expect": "demo: start"},
+  {"wait": 150, "buttons": "", "hold": 1, "caption": "Watch the demo clear level 1", "expect": "demo: done, level=2", "within": 1500},
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Level 2 begins and the pad is yours", "expect": "state=PLAYING level=2", "within": 300},
+  {"wait": 30, "buttons": "RIGHT", "hold": 40, "caption": "Walk right in cavern 2"},
+  {"wait": 0, "buttons": "RIGHT+A", "hold": 20, "caption": "Jump while walking right"},
+  {"wait": 0, "buttons": "LEFT", "hold": 40, "caption": "Walk left in cavern 2"},
+  {"wait": 0, "buttons": "LEFT+A", "hold": 20, "caption": "Jump while walking left"},
+  {"wait": 0, "buttons": "RIGHT", "hold": 40, "caption": "Walk right in cavern 2"},
+  {"wait": 0, "buttons": "RIGHT+A", "hold": 20, "caption": "Jump while walking right"},
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Pause for a moment until the next status line", "expect": "status:", "within": 600},
+  {"wait": 6, "buttons": "X", "hold": 6, "caption": "Quit to the menu"}
+ ],
+ "end": {"log": "AMIGA3DO: exit", "within": 300}
+}

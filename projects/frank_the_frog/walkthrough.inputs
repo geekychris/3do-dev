@@ -1,0 +1,19 @@
+{
+ "version": 1,
+ "game": "frank_the_frog",
+ "iso": "build/frank_the_frog.iso",
+ "steps": [
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the game to boot", "expect": "AMIGA3DO: ready", "within": 1500},
+  {"wait": 30, "buttons": "A", "hold": 6, "caption": "Press A to start", "expect": "state=PLAYING"},
+  {"wait": 30, "buttons": "UP", "hold": 3, "caption": "Hop into the first road lane and stay there to see a splat", "expect": "state=DYING", "within": 600},
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for Frank to reappear at the start", "expect": "state=PLAYING", "within": 300},
+  {"wait": 30, "buttons": "UP", "hold": 3, "caption": "Hop forward, hop 1 of 6"},
+  {"wait": 12, "buttons": "UP", "hold": 3, "caption": "Hop forward, hop 2 of 6"},
+  {"wait": 12, "buttons": "UP", "hold": 3, "caption": "Hop forward, hop 3 of 6"},
+  {"wait": 12, "buttons": "UP", "hold": 3, "caption": "Hop forward, hop 4 of 6"},
+  {"wait": 12, "buttons": "UP", "hold": 3, "caption": "Hop forward, hop 5 of 6"},
+  {"wait": 12, "buttons": "UP", "hold": 3, "caption": "Hop forward, hop 6 of 6"},
+  {"wait": 32, "buttons": "X", "hold": 6, "caption": "Quit to the menu with X"}
+ ],
+ "end": {"log": "AMIGA3DO: exit", "within": 300}
+}

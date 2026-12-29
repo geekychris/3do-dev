@@ -1,0 +1,16 @@
+{
+ "version": 1,
+ "game": "ridge_runner",
+ "iso": "build/ridge_runner.iso",
+ "steps": [
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the game to boot", "expect": "AMIGA3DO: ready", "within": 1500},
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the Ridge Runner title", "expect": "A3D: ready", "within": 900},
+  {"wait": 400, "buttons": "A", "hold": 6, "caption": "Start a race from the title", "expect": "STATE RACE"},
+  {"wait": 306, "buttons": "UP", "hold": 150, "caption": "After the countdown, open the throttle"},
+  {"wait": 0, "buttons": "UP+LEFT", "hold": 90, "caption": "Steer left with the throttle on"},
+  {"wait": 70, "buttons": "UP+A", "hold": 150, "caption": "Boost", "expect": "boost=1"},
+  {"wait": 0, "buttons": "B", "hold": 6, "caption": "Hand over to the autopilot", "expect": "auto=1"},
+  {"wait": 1876, "buttons": "X", "hold": 6, "caption": "Quit to the menu with X"}
+ ],
+ "end": {"log": "AMIGA3DO: exit", "within": 300}
+}

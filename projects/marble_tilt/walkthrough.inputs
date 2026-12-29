@@ -1,0 +1,15 @@
+{
+ "version": 1,
+ "game": "marble_tilt",
+ "iso": "build/marble_tilt.iso",
+ "steps": [
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the game to boot", "expect": "AMIGA3DO: ready", "within": 1500},
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the Marble Tilt title", "expect": "A3D: ready", "within": 900},
+  {"wait": 300, "buttons": "A", "hold": 6, "caption": "Start a game from the title", "expect": "STATE PLAY"},
+  {"wait": 46, "buttons": "RIGHT", "hold": 130, "caption": "Tilt the board to the right"},
+  {"wait": 0, "buttons": "UP", "hold": 130, "caption": "Tilt the board away"},
+  {"wait": 0, "buttons": "B", "hold": 6, "caption": "Hand over to the autopilot", "expect": "auto=1"},
+  {"wait": 1576, "buttons": "X", "hold": 6, "caption": "Quit to the menu with X"}
+ ],
+ "end": {"log": "AMIGA3DO: exit", "within": 300}
+}

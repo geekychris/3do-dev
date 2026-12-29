@@ -1,0 +1,33 @@
+{
+ "version": 1,
+ "game": "pea_shooter_blast",
+ "iso": "build/pea_shooter_blast.iso",
+ "steps": [
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the game to boot", "expect": "AMIGA3DO: ready", "within": 1500},
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the music to load", "expect": "Loaded music.mod", "within": 300},
+  {"wait": 30, "buttons": "A", "hold": 6, "caption": "Start the game from the title", "expect": "state=1"},
+  {"wait": 6, "buttons": "RIGHT+A", "hold": 100, "caption": "Drive right with the gun firing and shoot the first walker", "expect": "score=", "within": 300},
+  {"wait": 0, "buttons": "RIGHT+A+B", "hold": 10, "caption": "Jump while driving and firing"},
+  {"wait": 0, "buttons": "RIGHT+A", "hold": 10, "caption": "Keep driving right and firing"},
+  {"wait": 0, "buttons": "RIGHT+A", "hold": 10, "caption": "Keep driving right and firing"},
+  {"wait": 0, "buttons": "RIGHT+A", "hold": 10, "caption": "Keep driving right and firing"},
+  {"wait": 0, "buttons": "RIGHT+A", "hold": 10, "caption": "Keep driving right and firing"},
+  {"wait": 0, "buttons": "RIGHT+A+B", "hold": 10, "caption": "Jump while driving and firing"},
+  {"wait": 0, "buttons": "RIGHT+A", "hold": 10, "caption": "Keep driving right and firing"},
+  {"wait": 0, "buttons": "RIGHT+A", "hold": 10, "caption": "Keep driving right and firing"},
+  {"wait": 0, "buttons": "RIGHT+A", "hold": 10, "caption": "Keep driving right and firing"},
+  {"wait": 0, "buttons": "RIGHT+A", "hold": 10, "caption": "Keep driving right and firing"},
+  {"wait": 0, "buttons": "RIGHT+A+B", "hold": 10, "caption": "Jump while driving and firing"},
+  {"wait": 0, "buttons": "RIGHT+A", "hold": 10, "caption": "Keep driving right and firing"},
+  {"wait": 0, "buttons": "RIGHT+A", "hold": 10, "caption": "Keep driving right and firing"},
+  {"wait": 0, "buttons": "RIGHT+A", "hold": 10, "caption": "Keep driving right and firing"},
+  {"wait": 0, "buttons": "RIGHT+A", "hold": 10, "caption": "Keep driving right and firing"},
+  {"wait": 0, "buttons": "RIGHT+A+B", "hold": 10, "caption": "Jump while driving and firing"},
+  {"wait": 0, "buttons": "RIGHT+A", "hold": 10, "caption": "Keep driving right and firing"},
+  {"wait": 0, "buttons": "RIGHT+A", "hold": 10, "caption": "Keep driving right and firing"},
+  {"wait": 0, "buttons": "RIGHT+A", "hold": 10, "caption": "Keep driving right and firing"},
+  {"wait": 0, "buttons": "RIGHT+A", "hold": 10, "caption": "Keep driving right and firing"},
+  {"wait": 6, "buttons": "X", "hold": 6, "caption": "Press X to quit to the menu"}
+ ],
+ "end": {"log": "AMIGA3DO: exit", "within": 300}
+}

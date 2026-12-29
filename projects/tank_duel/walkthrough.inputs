@@ -1,0 +1,17 @@
+{
+ "version": 1,
+ "game": "tank_duel",
+ "iso": "build/tank_duel.iso",
+ "steps": [
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the game to boot", "expect": "AMIGA3DO: ready", "within": 1500},
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the Tank Duel title", "expect": "A3D: ready", "within": 900},
+  {"wait": 400, "buttons": "A", "hold": 6, "caption": "Start a fight from the title", "expect": "STATE FIGHT"},
+  {"wait": 76, "buttons": "LEFT", "hold": 60, "caption": "Turn the tank left"},
+  {"wait": 70, "buttons": "UP", "hold": 120, "caption": "Drive forward"},
+  {"wait": 70, "buttons": "A", "hold": 6, "caption": "Fire a shell", "expect": "shots=1"},
+  {"wait": 76, "buttons": "B", "hold": 6, "caption": "Hand over to the autopilot", "expect": "auto=1"},
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Watch the autopilot fight", "expect": "shots=4", "within": 1900},
+  {"wait": 60, "buttons": "X", "hold": 6, "caption": "Quit to the menu with X"}
+ ],
+ "end": {"log": "AMIGA3DO: exit", "within": 300}
+}
