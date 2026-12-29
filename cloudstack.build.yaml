@@ -1,25 +1,27 @@
 # Jenkins pr-check for 3do-dev: the host side only.
 #
-# Runs the stdlib-only Python host modules of tools/tdo (symbols, kernel,
-# osinspect, elffix, swinames, control helpers) and tools/modgen's modlib
-# under unittest. No setup step: nothing is downloaded or installed.
+# Based on the python-library template (cloud-stack examples/sdlc/stacks/python-library.json),
+# adapted because pyproject.toml is in tools/tdo and the tests are unittest, not pytest.
+# Every command is set on purpose: `cws build run` and the SDLC sandbox fill an empty one from
+# the template, which runs pytest at the repository root.
 #
-# Also host-side (new, RETROKIT-12): armdec, disasm*, expr, callstack, debugger logic (fake CPU), rewind,
-# hwinspect, dwarfline, walkthrough schema/meta tests. The emulator, Playwright UI and per-game replay
-# tests (tools/tdo/tests/{emu,ui,test_walkthroughs.py}) run only in ./3do selftest / GitHub ci.yml.
-# hello's walkthrough is committed (projects/hello/walkthrough.inputs); Jenkins checks its files (meta test)
-# but never records or replays it.
+# setup installs tools/tdo and its test extra from the package index into build/ci-venv.
+# verify runs:
+#   - tools/tdo/tests/unit: the host modules and the DevBench routes
+#   - tools/tdo/tests/gated: one test per emulator/toolchain suite (tools/tdo/tests/{emu,ui,*.py}
+#     and projects/*/test.py). Each shows as skipped with what it is missing; with
+#     TDO_REQUIRE_BUILT=1 it fails instead.
 #
-# NOT run in CI (they need Docker, the Norcroft toolchain, the BIOS or the
-# libretro emulator core, none of which exist in a Jenkins pr-check pod):
-#   - tools/tdo/tests/test_remote.py
-#   - projects/*/test.py (emulator-driven game tests)
-#   - ./3do selftest
-#   - the Docker/Norcroft project builds and ./setup.sh
-# The GitHub workflow ci.yml still covers the full path.
-stack: generic
+# NOT run in Jenkins: anything needing Docker, the Norcroft toolchain, the BIOS or the Opera
+# emulator core, including ./setup.sh, ./3do selftest and the project builds.
+# Never download BIOS images in CI.
+stack: python-library
 commands:
-  verify: PYTHONPATH=tools/tdo/src TDO_ROOT="$PWD" python3 -m unittest discover -s tools/tdo/tests/unit -v
+  setup: python3 -m venv build/ci-venv && build/ci-venv/bin/pip install -q -U pip && build/ci-venv/bin/pip install -q -e 'tools/tdo[test]'
+  build: build/ci-venv/bin/python -m compileall -q tools/tdo/src tools/modgen
+  test: echo 'tests run in the verify step'
+  lint: echo 'no linter configured'
+  verify: . build/ci-venv/bin/activate && export PYTHONPATH="$PWD/tools/tdo/src" TDO_ROOT="$PWD" && TDO_REQUIRE_DEVBENCH=1 TDO_REQUIRE_WALKTHROUGHS=1 python -m unittest discover -s tools/tdo/tests/unit -v && python -m unittest discover -s tools/tdo/tests/gated -v
 environment:
   env: {TZ: UTC, PYTHONDONTWRITEBYTECODE: "1"}
   capabilities: [python-3]
