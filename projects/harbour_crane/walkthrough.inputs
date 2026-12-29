@@ -1,0 +1,16 @@
+{
+ "version": 1,
+ "game": "harbour_crane",
+ "iso": "build/harbour_crane.iso",
+ "steps": [
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the game to boot", "expect": "AMIGA3DO: ready", "within": 1500},
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the Harbour Crane title", "expect": "A3D: ready", "within": 900},
+  {"wait": 400, "buttons": "A", "hold": 6, "caption": "Start a game from the title", "expect": "STATE PLAY"},
+  {"wait": 76, "buttons": "RIGHT", "hold": 150, "caption": "Run the trolley to the right"},
+  {"wait": 70, "buttons": "DOWN", "hold": 120, "caption": "Let the cable out"},
+  {"wait": 70, "buttons": "B", "hold": 6, "caption": "Hand over to the autopilot", "expect": "auto=1"},
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Watch the autopilot land a container", "expect": "loaded=1", "within": 2500},
+  {"wait": 60, "buttons": "X", "hold": 6, "caption": "Quit to the menu with X"}
+ ],
+ "end": {"log": "AMIGA3DO: exit", "within": 300}
+}

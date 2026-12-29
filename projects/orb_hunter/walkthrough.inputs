@@ -1,0 +1,24 @@
+{
+ "version": 1,
+ "game": "orb_hunter",
+ "iso": "build/orb_hunter.iso",
+ "steps": [
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the game to boot", "expect": "AMIGA3DO: ready", "within": 1500},
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the music to load", "expect": "Loaded rock_blaster.mod", "within": 300},
+  {"wait": 30, "buttons": "A", "hold": 6, "caption": "Start the game from the title", "expect": "state=PLAYING"},
+  {"wait": 6, "buttons": "RIGHT+A", "hold": 40, "caption": "Run right and shoot"},
+  {"wait": 0, "buttons": "RIGHT+B", "hold": 15, "caption": "Jump while heading right"},
+  {"wait": 0, "buttons": "RIGHT+A", "hold": 40, "caption": "Run right and shoot"},
+  {"wait": 0, "buttons": "RIGHT+B", "hold": 15, "caption": "Jump while heading right"},
+  {"wait": 0, "buttons": "LEFT+A", "hold": 40, "caption": "Run left and shoot"},
+  {"wait": 0, "buttons": "LEFT+B", "hold": 15, "caption": "Jump while heading left"},
+  {"wait": 0, "buttons": "LEFT+A", "hold": 40, "caption": "Run left and shoot"},
+  {"wait": 0, "buttons": "LEFT+B", "hold": 15, "caption": "Jump while heading left"},
+  {"wait": 0, "buttons": "LEFT+A", "hold": 40, "caption": "Run left and shoot"},
+  {"wait": 0, "buttons": "LEFT+B", "hold": 15, "caption": "Jump while heading left"},
+  {"wait": 0, "buttons": "RIGHT+A", "hold": 40, "caption": "Run right and shoot"},
+  {"wait": 0, "buttons": "RIGHT+B", "hold": 15, "caption": "Jump while heading right"},
+  {"wait": 6, "buttons": "X", "hold": 6, "caption": "Press X to quit to the menu"}
+ ],
+ "end": {"log": "AMIGA3DO: exit", "within": 300}
+}

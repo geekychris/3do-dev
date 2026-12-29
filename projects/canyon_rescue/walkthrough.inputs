@@ -1,0 +1,13 @@
+{
+ "version": 1,
+ "game": "canyon_rescue",
+ "iso": "build/canyon_rescue.iso",
+ "steps": [
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the game to boot", "expect": "AMIGA3DO: ready", "within": 1500},
+  {"wait": 90, "buttons": "A", "hold": 6, "caption": "Launch a mission from the title", "expect": "restart: new mission"},
+  {"wait": 6, "buttons": "UP", "hold": 600, "caption": "Thrust to pick up speed", "expect": "AMIGA3DO: steps="},
+  {"wait": 0, "buttons": "UP+RIGHT", "hold": 200, "caption": "Keep thrusting and turn right"},
+  {"wait": 0, "buttons": "X", "hold": 6, "caption": "Press X to quit to the menu"}
+ ],
+ "end": {"log": "AMIGA3DO: exit", "within": 300}
+}

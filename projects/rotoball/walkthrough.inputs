@@ -1,0 +1,18 @@
+{
+ "version": 1,
+ "game": "rotoball",
+ "iso": "build/rotoball.iso",
+ "steps": [
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the game to boot", "expect": "AMIGA3DO: ready", "within": 1500},
+  {"wait": 30, "buttons": "UP", "hold": 60, "caption": "Push forward on the kick-off screen: play is frozen"},
+  {"wait": 6, "buttons": "A", "hold": 6, "caption": "Kick off the match", "expect": "state=PLAYING score=0:0"},
+  {"wait": 6, "buttons": "UP", "hold": 100, "caption": "Drive forward toward the CPU's goal"},
+  {"wait": 0, "buttons": "LEFT", "hold": 60, "caption": "Strafe left"},
+  {"wait": 0, "buttons": "RIGHT", "hold": 120, "caption": "Strafe right"},
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Watch the rest of the 90-second match", "expect": "state=FULLTIME", "within": 7000},
+  {"wait": 30, "buttons": "UP", "hold": 100, "caption": "Push forward at full time: play is frozen"},
+  {"wait": 6, "buttons": "A", "hold": 6, "caption": "Play again", "expect": "state=PLAYING score=0:0"},
+  {"wait": 6, "buttons": "X", "hold": 6, "caption": "Press X to quit to the menu"}
+ ],
+ "end": {"log": "AMIGA3DO: exit", "within": 300}
+}

@@ -10,6 +10,21 @@ Format (JSON, version 1)::
 same script reaches the same state. Replay asserts the ``end`` log line shows up by the recorded frame and
 that no crash was reported.
 
+A script may instead be "relative" (log-synchronised), which is how hand-written scripts work: no step
+knows an absolute frame::
+
+    {"version": 1, "game": "rock_blaster", "iso": "build/rock_blaster.iso",
+     "steps": [{"wait": 0, "buttons": "", "hold": 1, "expect": "AMIGA3DO: ready", "within": 1500,
+                "caption": "Wait for the title"},
+               {"wait": 30, "buttons": "P", "expect": "state=PLAYING", "caption": "Start"}],
+     "end": {"log": "AMIGA3DO: exit", "within": 300}}
+
+``wait`` is the number of frames after the previous step's hold ended (after boot for step 0). ``expect``
+is a log line the step must produce, waited for up to ``within`` frames (default 300); ``end.log`` is
+waited for up to ``end.within`` frames. The two forms cannot be mixed. Two authoring rules: put
+``expect`` on the step that causes the line (lines logged before the press are not seen), and use
+``buttons`` "" for a step that only waits for a line that arrives on its own (boot, full time).
+
 A step and ``end`` may also carry ``screen``, a SHA-256 of the picture at that frame (before the step's
 press). It is opt-in (``Recorder(screens=True)``, used by hello only) because any art change then needs a
 re-record; headless replay compares it, the windowed replay does not.
@@ -35,7 +50,10 @@ REQUIRED_SECTIONS = ("Goal", "Controls", "How it plays", "Scoring", "Tips", "Sec
                      "Differences from the Amiga original", "Screenshots")
 GAME_RE = re.compile(r"^[a-z0-9_]+$")
 SCREEN_RE = re.compile(r"[0-9a-f]{64}")
-CRASH_WORDS = ("abort", "exception", "crash", "undefined instruction", "data abort", "prefetch")
+DEFAULT_WITHIN = 300
+MAX_WITHIN = 20000
+# The kernel's abort/exception reports. Not "crash": games log it as ordinary state (crashes=0, CRASHING).
+CRASH_WORDS = ("abort", "exception", "undefined instruction", "prefetch")
 
 
 class WalkthroughError(ValueError):
@@ -59,6 +77,31 @@ def _bad_screen(part: dict) -> bool:
     return "screen" in part and not (isinstance(part["screen"], str) and SCREEN_RE.fullmatch(part["screen"]))
 
 
+def _int_in(v, lo: int, hi: int | None = None) -> bool:
+    return isinstance(v, int) and not isinstance(v, bool) and v >= lo and (hi is None or v <= hi)
+
+
+def _relative(doc: dict) -> bool:
+    steps = [s for s in doc.get("steps") or [] if isinstance(s, dict)]
+    return any("wait" in s for s in steps) and not any("frame" in s for s in steps)
+
+
+def _relative_step_errors(s: dict, w: str) -> list[str]:
+    errs = []
+    if not _int_in(s.get("wait"), 0):
+        errs.append(f"{w}: wait must be a non-negative integer")
+    if "expect" in s and not (isinstance(s["expect"], str) and s["expect"]):
+        errs.append(f"{w}: expect must be a non-empty string")
+    if "within" in s:
+        if "expect" not in s:
+            errs.append(f"{w}: within needs expect")
+        if not _int_in(s["within"], 1, MAX_WITHIN):
+            errs.append(f"{w}: within must be 1..{MAX_WITHIN}")
+    if "screen" in s:
+        errs.append(f"{w}: screen needs an absolute (frame) script")
+    return errs
+
+
 def project_dir(game: str) -> Path:
     if not GAME_RE.fullmatch(game or ""):
         raise WalkthroughError(f"bad game name {game!r}")
@@ -80,19 +123,29 @@ def validate(doc, game: str | None = None) -> list[str]:
     if not isinstance(steps, list) or not steps:
         errs.append("steps must be a non-empty list")
         steps = []
+    relative = _relative(doc) if isinstance(doc.get("steps"), list) else False
+    dicts = [s for s in steps if isinstance(s, dict)]
+    if any("wait" in s for s in dicts) and any("frame" in s for s in dicts):
+        errs.append("steps mix frame (absolute) and wait (relative) modes")
     last = -1
     for i, s in enumerate(steps):
         w = f"step {i}"
         if not isinstance(s, dict):
             errs.append(f"{w}: not an object")
             continue
-        f = s.get("frame")
-        if not isinstance(f, int) or f < 0:
-            errs.append(f"{w}: frame must be a non-negative integer")
-        elif f < last:
-            errs.append(f"{w}: frame {f} goes backwards (previous {last})")
+        if relative:
+            errs += _relative_step_errors(s, w)
         else:
-            last = f + int(s.get("hold", 6) if isinstance(s.get("hold", 6), int) else 0)
+            f = s.get("frame")
+            if not isinstance(f, int) or f < 0:
+                errs.append(f"{w}: frame must be a non-negative integer")
+            elif f < last:
+                errs.append(f"{w}: frame {f} goes backwards (previous {last})")
+            else:
+                last = f + int(s.get("hold", 6) if isinstance(s.get("hold", 6), int) else 0)
+            for k in ("wait", "expect", "within"):
+                if k in s:
+                    errs.append(f"{w}: {k} needs a relative (wait) script")
         if not isinstance(s.get("caption"), str) or not s["caption"].strip():
             errs.append(f"{w}: caption must be non-empty")
         b = s.get("buttons", "")
@@ -109,6 +162,15 @@ def validate(doc, game: str | None = None) -> list[str]:
         if _bad_screen(s):
             errs.append(f"{w}: screen must be 64 lowercase hex characters")
     end = doc.get("end")
+    if relative:
+        if not isinstance(end, dict) or not isinstance(end.get("log"), str) or not end["log"] or \
+                not _int_in(end.get("within"), 0, MAX_WITHIN):
+            errs.append(f"end must be {{log: str, within: 0..{MAX_WITHIN}}}")
+        elif "frame" in end or "screen" in end:
+            errs.append("end.frame and end.screen need an absolute (frame) script")
+        return errs
+    if isinstance(end, dict) and "within" in end:
+        errs.append("end.within needs a relative (wait) script")
     if isinstance(end, dict) and _bad_screen(end):
         errs.append("end.screen must be 64 lowercase hex characters")
     if not isinstance(end, dict) or not isinstance(end.get("log"), str) or not end["log"] or \
@@ -156,7 +218,7 @@ def info(game: str) -> dict:
     doc = load(game) if (d / INPUTS).is_file() else None
     return {"game": game, "has_inputs": doc is not None, "has_doc": (d / "WALKTHROUGH.md").is_file(),
             "steps": len(doc["steps"]) if doc else 0,
-            "end_frame": doc["end"]["frame"] if doc else None,
+            "end_frame": doc["end"].get("frame") if doc else None,
             "captions": [s["caption"] for s in doc["steps"]] if doc else []}
 
 
@@ -252,6 +314,8 @@ def replay(drv, doc: dict, say=True) -> dict:
     errs = validate(doc)
     if errs:
         raise WalkthroughError("; ".join(errs[:5]))
+    if _relative(doc):
+        return _replay_relative(drv, doc, say)
     shot = getattr(drv, "screen_hash", None)     # a windowed session has none
 
     def differs(part):
@@ -279,15 +343,47 @@ def replay(drv, doc: dict, say=True) -> dict:
         drv.step(end["frame"] - drv.frame())
     if bad := differs(end):
         return bad
-    seen = drv.log_has(end["log"])
+    return _verdict(drv, end["log"], drv.log_has(end["log"]), end["frame"])
+
+
+def _verdict(drv, end_log: str, seen: bool, end_frame: int) -> dict:
     crashes = drv.crashes()
     res = {"ok": bool(seen and not crashes), "frame": drv.frame(), "end_seen": seen,
-           "end_frame": end["frame"], "crashes": crashes[:3]}
+           "end_frame": end_frame, "crashes": crashes[:3]}
     if not seen:
-        res["error"] = f"end log line {end['log']!r} not seen by frame {end['frame']}"
+        res["error"] = f"end log line {end_log!r} not seen by frame {end_frame}"
     elif crashes:
         res["error"] = f"crash reported: {crashes[0]}"
     return res
+
+
+def _wait_for(drv, needle: str, since: int, within: int) -> bool:
+    """Step one frame at a time (so headless and windowed replays press on the same frames)."""
+    for _ in range(within):
+        if drv.log_has(needle, since):
+            return True
+        drv.step(1)
+    return drv.log_has(needle, since)
+
+
+def _replay_relative(drv, doc: dict, say: bool) -> dict:
+    for i, s in enumerate(doc["steps"]):
+        if s["wait"]:
+            drv.step(s["wait"])
+        cursor = drv.log_len()
+        if say:
+            drv.say(s["caption"])
+        port = s.get("port", 0)
+        drv.hold(_buttons(s.get("buttons", "")), port)
+        drv.step(s.get("hold", 6))
+        drv.hold([], port)
+        within = s.get("within", DEFAULT_WITHIN)
+        if "expect" in s and not _wait_for(drv, s["expect"], cursor, within):
+            return {"ok": False, "frame": drv.frame(), "crashes": drv.crashes()[:3],
+                    "error": f"step {i} ({s['caption']}): expected log {s['expect']!r} within {within} frames"}
+    end = doc["end"]
+    seen = _wait_for(drv, end["log"], 0, end["within"])
+    return _verdict(drv, end["log"], seen, drv.frame())
 
 
 def iso_path(game: str, doc: dict) -> Path:
@@ -376,7 +472,11 @@ def _games_section(game: str) -> tuple[str, str]:
 
 
 def write_walkthrough_md(game: str, shots: list[str]) -> Path:
-    """WALKTHROUGH.md skeleton from docs/games.md and the recorded screenshots; edit the prose freely."""
+    """WALKTHROUGH.md skeleton from docs/games.md and the recorded screenshots; edit the prose freely.
+    An existing WALKTHROUGH.md is left as it is."""
+    p = project_dir(game) / "WALKTHROUGH.md"
+    if p.exists():
+        return p
     title, para = _games_section(game)
     imgs = "\n".join(f"![{s}](screenshots/{s}.png)" for s in shots)
     md = f"""# {title}: walkthrough
@@ -409,7 +509,6 @@ See docs/games.md and the port notes in `projects/{game}`.
 ## Screenshots
 {imgs}
 """
-    p = project_dir(game) / "WALKTHROUGH.md"
     p.write_text(md)
     return p
 
@@ -480,20 +579,24 @@ def index_markdown() -> str:
     """docs/WALKTHROUGHS.md content (generated: do not edit by hand)."""
     lines = ["# Game walkthroughs", "",
              "Generated by `./3do walkthrough --index`; do not edit by hand.", "",
-             "A recorded game has a `WALKTHROUGH.md`, a replayable `walkthrough.inputs` (captioned button script) and",
-             "screenshots under `screenshots/`. Per-game recording is tracked in RETROKIT-25. Replay one in a window with `./3do walkthrough <game>`, or press",
+             "Each game has a `WALKTHROUGH.md`, a replayable `walkthrough.inputs` (captioned button script) and",
+             "screenshots under `screenshots/`. The scripts other than hello's are hand-written log-synchronised",
+             "scripts, not recordings: each step waits for the log line it should produce. Their screenshots come from",
+             "the automated tests, not from the script. Replay one in a window with `./3do walkthrough <game>`, or press",
              "**Watch walkthrough** in the DevBench Projects table: each caption is shown on the window before its buttons",
-             "are pressed. `./3do walkthrough <game> --check` replays",
-             "headless and asserts the recorded end log line at the recorded frame. A script may also carry `screen`",
-             "checkpoints (hashes of the picture, hello only), which the headless replay compares: after an art",
-             "change to such a project, record it again.", "",
-             "Record one (one-off, by a person; needs Docker, the BIOS and the built core, see `./setup.sh`):",
-             "`./3do walkthrough record <game>` builds the ISO, records, replays the result twice to check it is",
-             "deterministic and regenerates this index. A game with `record_walkthrough.py` (hello) uses it; otherwise",
-             "its `test.py` runs with `TDO_WALKTHROUGH_RECORD=1`, which logs button inputs as captioned steps, copies",
-             "screenshots to `screenshots/` and writes `walkthrough.inputs` and a `WALKTHROUGH.md` skeleton to edit.",
-             "Then commit those files. Until a walkthrough is committed, the replay test and the meta test **skip**",
-             "with a reason (set `TDO_REQUIRE_WALKTHROUGHS=1` to make that a failure).", "",
+             "are pressed. `./3do walkthrough <game> --check` replays headless and asserts every expected log line.",
+             "hello's recorded script also carries `screen` checkpoints (hashes of the picture), which the headless",
+             "replay compares: after an art change to that project, record it again.", "",
+             "Replaying needs `bios/panafz10.bin` (or `TDO_BIOS_DIR` set to the directory holding it), the built",
+             "Opera core (`./setup.sh`) and the game's ISO (`./3do build <game>`). The replay tests in",
+             "`tools/tdo/tests/gated` skip without them, and fail instead with `TDO_REQUIRE_ROMS=1`.", "",
+             "Games not covered: none. Every game in [games.md](games.md) has a script; `arcade` is a menu that bundles",
+             "them, and `demo`, `dbtest`, `paula_test` and `unittest` are sample or test programs, not games.", "",
+             "Recording one (a person, with Docker, the BIOS and the built core): `./3do walkthrough record <game>`",
+             "builds the ISO, records, replays the result twice to check it is deterministic and regenerates this index.",
+             "A game with `record_walkthrough.py` (hello) uses it; otherwise its `test.py` runs with",
+             "`TDO_WALKTHROUGH_RECORD=1`, which logs button inputs as captioned steps. This replaces the hand-written",
+             "`walkthrough.inputs`; an existing `WALKTHROUGH.md` is kept.", "",
              "Status: " + (f"{len(games_with_walkthroughs())} recorded." if games_with_walkthroughs()
                            else "none recorded yet; hello is the first to record (`./3do walkthrough record hello`)."), "",
              "| Game | Walkthrough | Replay steps | End frame |", "|---|---|---|---|"]
@@ -502,9 +605,9 @@ def index_markdown() -> str:
     for g in listed + sorted(have - set(listed)):          # sample projects (hello) are not games
         if g in have:
             i = info(g)
-            lines.append(f"| {g} | [WALKTHROUGH.md](../projects/{g}/WALKTHROUGH.md) | {i['steps']} | {i['end_frame']} |")
+            lines.append(f"| {g} | [WALKTHROUGH.md](../projects/{g}/WALKTHROUGH.md) | {i['steps']} | {'-' if i['end_frame'] is None else i['end_frame']} |")
         else:
-            lines.append(f"| {g} | tracked in RETROKIT-25 | 0 | - |")
+            lines.append(f"| {g} | no walkthrough yet | 0 | - |")
     return "\n".join(lines) + "\n"
 
 

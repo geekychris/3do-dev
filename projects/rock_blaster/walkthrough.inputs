@@ -1,0 +1,12 @@
+{
+ "version": 1,
+ "game": "rock_blaster",
+ "iso": "build/rock_blaster.iso",
+ "steps": [
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the game to boot", "expect": "AMIGA3DO: ready", "within": 1500},
+  {"wait": 30, "buttons": "P", "hold": 6, "caption": "Press P on the title screen to start", "expect": "state=PLAYING"},
+  {"wait": 6, "buttons": "A+LEFT", "hold": 200, "caption": "Hold fire and turn left, spraying shots around the ship"},
+  {"wait": 0, "buttons": "X", "hold": 6, "caption": "Quit to the menu with X"}
+ ],
+ "end": {"log": "AMIGA3DO: exit", "within": 300}
+}

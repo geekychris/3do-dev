@@ -1,0 +1,33 @@
+{
+ "version": 1,
+ "game": "sky_knights",
+ "iso": "build/sky_knights.iso",
+ "steps": [
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the game to boot", "expect": "AMIGA3DO: ready", "within": 1500},
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the flap sample to load from the disc", "expect": "samples flap.raw=", "within": 900},
+  {"wait": 30, "buttons": "A", "hold": 6, "caption": "Press A to start a one-player game", "expect": "state=WAVE_INTRO players=1"},
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the first wave to begin", "expect": "state=PLAYING", "within": 400},
+  {"wait": 0, "buttons": "A+RIGHT", "hold": 10, "caption": "Flap and steer right"},
+  {"wait": 5, "buttons": "A+RIGHT", "hold": 10, "caption": "Flap and steer right"},
+  {"wait": 5, "buttons": "A+LEFT", "hold": 10, "caption": "Flap and steer left"},
+  {"wait": 5, "buttons": "A+LEFT", "hold": 10, "caption": "Flap and steer left"},
+  {"wait": 5, "buttons": "A+RIGHT", "hold": 10, "caption": "Flap and steer right"},
+  {"wait": 5, "buttons": "A+RIGHT", "hold": 10, "caption": "Flap and steer right"},
+  {"wait": 5, "buttons": "A+LEFT", "hold": 10, "caption": "Flap and steer left"},
+  {"wait": 5, "buttons": "A+LEFT", "hold": 10, "caption": "Flap and steer left"},
+  {"wait": 5, "buttons": "A+RIGHT", "hold": 10, "caption": "Flap and steer right"},
+  {"wait": 5, "buttons": "A+RIGHT", "hold": 10, "caption": "Flap and steer right"},
+  {"wait": 5, "buttons": "A+LEFT", "hold": 10, "caption": "Flap and steer left"},
+  {"wait": 5, "buttons": "A+LEFT", "hold": 10, "caption": "Flap and steer left"},
+  {"wait": 5, "buttons": "A+RIGHT", "hold": 10, "caption": "Flap and steer right"},
+  {"wait": 5, "buttons": "A+RIGHT", "hold": 10, "caption": "Flap and steer right"},
+  {"wait": 5, "buttons": "A+LEFT", "hold": 10, "caption": "Flap and steer left"},
+  {"wait": 5, "buttons": "A+LEFT", "hold": 10, "caption": "Flap and steer left"},
+  {"wait": 5, "buttons": "A+RIGHT", "hold": 10, "caption": "Flap and steer right"},
+  {"wait": 5, "buttons": "A+RIGHT", "hold": 10, "caption": "Flap and steer right"},
+  {"wait": 5, "buttons": "A+LEFT", "hold": 10, "caption": "Flap and steer left"},
+  {"wait": 5, "buttons": "A+LEFT", "hold": 10, "caption": "Flap and steer left"},
+  {"wait": 5, "buttons": "X", "hold": 6, "caption": "Quit to the menu with X"}
+ ],
+ "end": {"log": "AMIGA3DO: exit", "within": 300}
+}

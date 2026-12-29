@@ -1,0 +1,24 @@
+{
+ "version": 1,
+ "game": "uranus_lander",
+ "iso": "build/uranus_lander.iso",
+ "steps": [
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the game to boot", "expect": "AMIGA3DO: ready", "within": 1500},
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the music to load", "expect": "Loaded uranus.mod", "within": 300},
+  {"wait": 150, "buttons": "A", "hold": 6, "caption": "Start from the title screen", "expect": "state=PLAYING"},
+  {"wait": 6, "buttons": "A+LEFT", "hold": 6, "caption": "Pulse the thrust and rotate left a little"},
+  {"wait": 10, "buttons": "A", "hold": 6, "caption": "Pulse the thrust to slow the fall"},
+  {"wait": 10, "buttons": "A", "hold": 6, "caption": "Pulse the thrust to slow the fall"},
+  {"wait": 10, "buttons": "A", "hold": 6, "caption": "Pulse the thrust to slow the fall"},
+  {"wait": 10, "buttons": "A", "hold": 6, "caption": "Pulse the thrust to slow the fall"},
+  {"wait": 10, "buttons": "A", "hold": 6, "caption": "Pulse the thrust to slow the fall"},
+  {"wait": 10, "buttons": "A", "hold": 6, "caption": "Pulse the thrust to slow the fall"},
+  {"wait": 10, "buttons": "A", "hold": 6, "caption": "Pulse the thrust to slow the fall"},
+  {"wait": 10, "buttons": "A+LEFT", "hold": 6, "caption": "Pulse the thrust and rotate left a little"},
+  {"wait": 10, "buttons": "A", "hold": 6, "caption": "Pulse the thrust to slow the fall"},
+  {"wait": 10, "buttons": "A", "hold": 6, "caption": "Pulse the thrust to slow the fall"},
+  {"wait": 10, "buttons": "A", "hold": 6, "caption": "Pulse the thrust to slow the fall"},
+  {"wait": 10, "buttons": "X", "hold": 6, "caption": "Press X to quit while the lander is still in the air"}
+ ],
+ "end": {"log": "AMIGA3DO: exit", "within": 300}
+}

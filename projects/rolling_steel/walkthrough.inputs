@@ -1,0 +1,13 @@
+{
+ "version": 1,
+ "game": "rolling_steel",
+ "iso": "build/rolling_steel.iso",
+ "steps": [
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the program to start", "expect": "AMIGA3DO: ready", "within": 1500},
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the title", "expect": "ready courses=6", "within": 900},
+  {"wait": 120, "buttons": "A", "hold": 6, "caption": "Start a one-player run on course 1", "expect": "state=1 level=1"},
+  {"wait": 36, "buttons": "UP", "hold": 330, "caption": "Push the marble away from you, down the course", "expect": "run course=1", "within": 200},
+  {"wait": 6, "buttons": "X", "hold": 6, "caption": "Quit to the menu"}
+ ],
+ "end": {"log": "AMIGA3DO: exit", "within": 300}
+}

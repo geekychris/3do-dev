@@ -1,0 +1,15 @@
+{
+ "version": 1,
+ "game": "block_breaker_3d",
+ "iso": "build/block_breaker_3d.iso",
+ "steps": [
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the game to boot", "expect": "AMIGA3DO: ready", "within": 1500},
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the Block Breaker 3D title", "expect": "A3D: ready", "within": 900},
+  {"wait": 300, "buttons": "A", "hold": 6, "caption": "Start a game from the title", "expect": "STATE PLAY"},
+  {"wait": 96, "buttons": "RIGHT", "hold": 120, "caption": "Move the paddle to the right"},
+  {"wait": 70, "buttons": "A", "hold": 6, "caption": "Serve the ball", "expect": "stuck=0"},
+  {"wait": 76, "buttons": "B", "hold": 6, "caption": "Hand over to the autopilot", "expect": "auto=1"},
+  {"wait": 676, "buttons": "X", "hold": 6, "caption": "Quit to the menu with X"}
+ ],
+ "end": {"log": "AMIGA3DO: exit", "within": 300}
+}

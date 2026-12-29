@@ -1,0 +1,22 @@
+{
+ "version": 1,
+ "game": "ace_pilot2",
+ "iso": "build/ace_pilot2.iso",
+ "steps": [
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the program to start", "expect": "AMIGA3DO: ready", "within": 1500},
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the game to finish loading", "expect": "A3D: ready", "within": 900},
+  {"wait": 400, "buttons": "A", "hold": 6, "caption": "Leave the title for the mission 1 briefing", "expect": "STATE BRIEF"},
+  {"wait": 96, "buttons": "A", "hold": 6, "caption": "Take off", "expect": "STATE FLYING"},
+  {"wait": 96, "buttons": "L", "hold": 40, "caption": "Close the throttle a little"},
+  {"wait": 70, "buttons": "R", "hold": 40, "caption": "Open the throttle again"},
+  {"wait": 70, "buttons": "R", "hold": 20, "caption": "A touch more throttle"},
+  {"wait": 0, "buttons": "LEFT", "hold": 60, "caption": "Bank left"},
+  {"wait": 70, "buttons": "DOWN", "hold": 30, "caption": "Pull the nose up"},
+  {"wait": 70, "buttons": "A", "hold": 30, "caption": "Fire a burst from the guns"},
+  {"wait": 70, "buttons": "C", "hold": 12, "caption": "Switch to the cockpit view"},
+  {"wait": 76, "buttons": "C", "hold": 12, "caption": "Back to the chase view"},
+  {"wait": 6, "buttons": "B", "hold": 12, "caption": "Hand over to the autopilot"},
+  {"wait": 1876, "buttons": "X", "hold": 12, "caption": "Watch the autopilot fly the mission, then quit"}
+ ],
+ "end": {"log": "AMIGA3DO: exit", "within": 300}
+}

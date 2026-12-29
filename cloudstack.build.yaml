@@ -10,7 +10,8 @@
 #   - tools/tdo/tests/unit: the host modules and the DevBench routes
 #   - tools/tdo/tests/gated: one test per emulator/toolchain suite (tools/tdo/tests/{emu,ui,*.py}
 #     and projects/*/test.py). Each shows as skipped with what it is missing; with
-#     TDO_REQUIRE_BUILT=1 it fails instead.
+#     TDO_REQUIRE_BUILT=1 it fails instead. It also has one replay test per game walkthrough, which skips
+#     with "needs panafz10.bin: set TDO_BIOS_DIR to its path" (TDO_REQUIRE_ROMS=1: fails instead).
 #
 # NOT run in Jenkins: anything needing Docker, the Norcroft toolchain, the BIOS or the Opera
 # emulator core, including ./setup.sh, ./3do selftest and the project builds.

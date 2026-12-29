@@ -1,0 +1,17 @@
+{
+ "version": 1,
+ "game": "drone_courier",
+ "iso": "build/drone_courier.iso",
+ "steps": [
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the game to boot", "expect": "AMIGA3DO: ready", "within": 1500},
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the Drone Courier title", "expect": "A3D: ready", "within": 900},
+  {"wait": 400, "buttons": "A", "hold": 6, "caption": "Start a day from the title", "expect": "STATE FLY"},
+  {"wait": 76, "buttons": "A", "hold": 120, "caption": "Climb"},
+  {"wait": 10, "buttons": "LEFT+A", "hold": 60, "caption": "Turn left while climbing"},
+  {"wait": 70, "buttons": "UP+A", "hold": 120, "caption": "Fly forward"},
+  {"wait": 70, "buttons": "B", "hold": 6, "caption": "Hand over to the autopilot", "expect": "auto=1"},
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Watch the autopilot collect a parcel", "expect": "carrying=1", "within": 3300},
+  {"wait": 60, "buttons": "X", "hold": 6, "caption": "Quit to the menu with X"}
+ ],
+ "end": {"log": "AMIGA3DO: exit", "within": 300}
+}

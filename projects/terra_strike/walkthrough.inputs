@@ -1,0 +1,17 @@
+{
+ "version": 1,
+ "game": "terra_strike",
+ "iso": "build/terra_strike.iso",
+ "steps": [
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the program to start", "expect": "AMIGA3DO: ready", "within": 1500},
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the island and the title artwork", "expect": "TS: ready", "within": 1500},
+  {"wait": 300, "buttons": "A", "hold": 6, "caption": "Start a game", "expect": "STATE PLAY"},
+  {"wait": 66, "buttons": "UP", "hold": 120, "caption": "Lift off from the landing pad", "expect": "TAKEOFF", "within": 60},
+  {"wait": 0, "buttons": "B", "hold": 150, "caption": "Open the throttle"},
+  {"wait": 70, "buttons": "LEFT", "hold": 60, "caption": "Turn left"},
+  {"wait": 70, "buttons": "A", "hold": 120, "caption": "Fire the cannon"},
+  {"wait": 0, "buttons": "A", "hold": 60, "caption": "Keep firing"},
+  {"wait": 800, "buttons": "X", "hold": 12, "caption": "Cruise for a while, then quit to the menu"}
+ ],
+ "end": {"log": "AMIGA3DO: exit", "within": 300}
+}

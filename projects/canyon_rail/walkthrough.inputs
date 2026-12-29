@@ -1,0 +1,16 @@
+{
+ "version": 1,
+ "game": "canyon_rail",
+ "iso": "build/canyon_rail.iso",
+ "steps": [
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the game to boot", "expect": "AMIGA3DO: ready", "within": 1500},
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Wait for the Canyon Rail title", "expect": "A3D: ready", "within": 900},
+  {"wait": 400, "buttons": "A", "hold": 6, "caption": "Start a ride from the title", "expect": "STATE RIDE"},
+  {"wait": 76, "buttons": "LEFT+UP", "hold": 60, "caption": "Move the sight up and left"},
+  {"wait": 70, "buttons": "A", "hold": 60, "caption": "Hold fire"},
+  {"wait": 70, "buttons": "B", "hold": 6, "caption": "Hand over to the autopilot", "expect": "auto=1"},
+  {"wait": 0, "buttons": "", "hold": 1, "caption": "Watch the autopilot destroy a target", "expect": "kills=1", "within": 1800},
+  {"wait": 60, "buttons": "X", "hold": 6, "caption": "Quit to the menu with X"}
+ ],
+ "end": {"log": "AMIGA3DO: exit", "within": 300}
+}
